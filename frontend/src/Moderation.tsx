@@ -12,6 +12,7 @@ type ReviewListing = {
   seller_id: string
   image_path: string | null
   moderation_status: ListingStatus
+  agent_review_reason?: string | null
 }
 type ModerationProps = { onBack: () => void; onModerated: (id: number) => void }
 
@@ -40,7 +41,9 @@ export default function Moderation({ onBack, onModerated }: ModerationProps) {
         if (!supabase) throw new Error('Supabase is not configured.')
         const result = await supabase
           .from('listings')
-          .select('id, name, price, category, condition, seller_id, image_path, moderation_status')
+          .select(
+            'id, name, price, category, condition, seller_id, image_path, moderation_status, agent_review_reason',
+          )
           .eq('moderation_status', status)
           .order('id', { ascending: false })
           .abortSignal(controller.signal)
@@ -112,7 +115,10 @@ export default function Moderation({ onBack, onModerated }: ModerationProps) {
       </button>
       <p className="eyebrow">ADMINISTRATION</p>
       <h1 id="moderation-title">Listing moderation</h1>
-      <p>Review every listing before it appears in the marketplace.</p>
+      <p>
+        Clear listings can be approved automatically. Review uncertain listings and manage published
+        items here.
+      </p>
       <div className="moderation-toolbar">
         <label>
           Listing status
@@ -171,6 +177,9 @@ export default function Moderation({ onBack, onModerated }: ModerationProps) {
                 </p>
                 <p>Seller ID: {listing.seller_id}</p>
                 <p>Status: {listing.moderation_status}</p>
+                {listing.agent_review_reason && (
+                  <p>Automatic review: {listing.agent_review_reason}</p>
+                )}
                 {listing.moderation_status !== 'removed' && (
                   <button
                     className="filter-button"

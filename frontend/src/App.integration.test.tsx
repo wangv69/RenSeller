@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { resetSmokeClient } from './test/smokeClient'
 
@@ -9,70 +9,93 @@ vi.mock('./lib/supabase', async () => {
   return { supabase: smokeClient }
 })
 
-beforeEach(() => resetSmokeClient())
+// These tests traverse several complete screens under coverage on shared runners.
+describe('marketplace workflows', { timeout: 15_000 }, () => {
+  beforeEach(() => resetSmokeClient())
 
-it('connects listing details to real messaging, sends a draft, and signs out', async () => {
-  const user = userEvent.setup()
-  render(<App />)
-  await user.click(await screen.findByText('Demo calculus book'))
-  await user.click(
-    within(screen.getByRole('dialog')).getByRole('button', { name: /Message seller/ }),
-  )
-  const conversation = await screen.findByRole('region', { name: 'Conversation with Demo Seller' })
-  await user.click(within(conversation).getByRole('button', { name: 'Is this still available?' }))
-  await user.click(within(conversation).getByRole('button', { name: 'Send message' }))
-  expect(
-    await within(screen.getByRole('log')).findByText('Is this still available?'),
-  ).toBeInTheDocument()
-  expect(screen.getByRole('textbox', { name: 'Message about pickup' })).toHaveValue('')
-  await user.click(screen.getByRole('button', { name: 'Close messages' }))
-  await user.click(screen.getByRole('menuitem', { name: 'Sign out' }))
-  expect(await screen.findByRole('button', { name: 'Sign in' })).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Moderate listings' })).not.toBeInTheDocument()
-})
+  it('connects a submitted report to the admin queue and prevents reviewing your own report', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(await screen.findByText('Demo calculus book'))
+    await user.click(screen.getByRole('button', { name: 'Report user' }))
+    await user.click(screen.getByLabelText('Reason for report'))
+    await user.paste('Harassment during campus pickup')
+    await user.click(screen.getByRole('button', { name: 'Submit report' }))
+    await screen.findByText(/Report submitted for admin review/)
+    await user.click(screen.getByRole('button', { name: 'Close listing details' }))
+    await user.click(screen.getByRole('button', { name: 'Review user reports' }))
+    expect(await screen.findByText('Harassment during campus pickup')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Issue strike' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Back to listings' }))
+    await user.click(screen.getByRole('menuitem', { name: 'View profile' }))
+    expect(await screen.findByText('Account strikes: 0 / 3')).toBeInTheDocument()
+  })
 
-it('connects marketplace favorites to profile saved listings and removes them', async () => {
-  const user = userEvent.setup()
-  render(<App />)
-  await screen.findByText('Demo calculus book')
-  await user.click(screen.getAllByRole('button', { name: 'Save listing' })[0])
-  await user.click(screen.getByRole('menuitem', { name: 'View profile' }))
-  await user.click(await screen.findByRole('button', { name: /Saved listings/ }))
-  expect(screen.getByRole('heading', { name: 'Demo desk lamp' })).toBeInTheDocument()
-  await user.click(
-    screen.getByRole('button', { name: 'Remove Demo desk lamp from saved listings' }),
-  )
-  expect(screen.getByText('No saved listings yet')).toBeInTheDocument()
-  await user.click(screen.getByRole('button', { name: /Browse listings/ }))
-  expect(await screen.findByRole('heading', { name: 'Freshly listed' })).toBeInTheDocument()
-})
+  it('connects listing details to real messaging, sends a draft, and signs out', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(await screen.findByText('Demo calculus book'))
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: /Message seller/ }),
+    )
+    const conversation = await screen.findByRole('region', {
+      name: 'Conversation with Demo Seller',
+    })
+    await user.click(within(conversation).getByRole('button', { name: 'Is this still available?' }))
+    await user.click(within(conversation).getByRole('button', { name: 'Send message' }))
+    expect(
+      await within(screen.getByRole('log')).findByText('Is this still available?'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Message about pickup' })).toHaveValue('')
+    await user.click(screen.getByRole('button', { name: 'Close messages' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Sign out' }))
+    expect(await screen.findByRole('button', { name: 'Sign in' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Moderate listings' })).not.toBeInTheDocument()
+  })
 
-it('submits a pending listing and publishes it only after admin approval', async () => {
-  const user = userEvent.setup()
-  render(<App />)
-  await user.click(await screen.findByRole('button', { name: /Sell an item/ }))
-  await user.type(screen.getByLabelText('Item title'), 'Demo notebook')
-  await user.type(screen.getByLabelText('Price'), '0')
-  await user.click(screen.getByRole('button', { name: 'Post listing' }))
-  await screen.findByText(/submitted for admin approval/)
-  expect(screen.queryByRole('heading', { name: 'Demo notebook' })).not.toBeInTheDocument()
-  await user.click(screen.getByRole('button', { name: 'Moderate listings' }))
-  await user.click(await screen.findByRole('button', { name: 'Review Demo notebook' }))
-  await user.type(screen.getByLabelText('Moderation reason'), 'Reviewed demo listing')
-  await user.click(screen.getByRole('button', { name: 'Approve' }))
-  await user.click(screen.getByRole('button', { name: 'Confirm approve' }))
-  await screen.findByText(/Listing updated/)
-  await user.click(screen.getByRole('button', { name: 'Back to listings' }))
-  expect(await screen.findByRole('heading', { name: 'Demo notebook' })).toBeInTheDocument()
-})
+  it('connects marketplace favorites to profile saved listings and removes them', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await screen.findByText('Demo calculus book')
+    await user.click(screen.getAllByRole('button', { name: 'Save listing' })[0])
+    await user.click(screen.getByRole('menuitem', { name: 'View profile' }))
+    await user.click(await screen.findByRole('button', { name: /Saved listings/ }))
+    expect(screen.getByRole('heading', { name: 'Demo desk lamp' })).toBeInTheDocument()
+    await user.click(
+      screen.getByRole('button', { name: 'Remove Demo desk lamp from saved listings' }),
+    )
+    expect(screen.getByText('No saved listings yet')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Browse listings/ }))
+    expect(await screen.findByRole('heading', { name: 'Freshly listed' })).toBeInTheDocument()
+  })
 
-it('keeps moderation unavailable to regular accounts throughout navigation', async () => {
-  resetSmokeClient('user')
-  const user = userEvent.setup()
-  render(<App />)
-  await screen.findByText('Demo calculus book')
-  expect(screen.queryByRole('button', { name: 'Moderate listings' })).not.toBeInTheDocument()
-  await user.click(screen.getByRole('menuitem', { name: 'View profile' }))
-  await waitFor(() => expect(screen.getByText('Account group: User')).toBeInTheDocument())
-  expect(screen.queryByRole('button', { name: 'Moderate listings' })).not.toBeInTheDocument()
+  it('submits a pending listing and publishes it only after admin approval', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(await screen.findByRole('button', { name: /Sell an item/ }))
+    await user.type(screen.getByLabelText('Item title'), 'Demo notebook')
+    await user.type(screen.getByLabelText('Price'), '0')
+    await user.click(screen.getByRole('button', { name: 'Post listing' }))
+    await screen.findByText(/submitted for review/)
+    expect(screen.queryByRole('heading', { name: 'Demo notebook' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Moderate listings' }))
+    await user.click(await screen.findByRole('button', { name: 'Review Demo notebook' }))
+    await user.type(screen.getByLabelText('Moderation reason'), 'Reviewed demo listing')
+    await user.click(screen.getByRole('button', { name: 'Approve' }))
+    await user.click(screen.getByRole('button', { name: 'Confirm approve' }))
+    await screen.findByText(/Listing updated/)
+    await user.click(screen.getByRole('button', { name: 'Back to listings' }))
+    expect(await screen.findByRole('heading', { name: 'Demo notebook' })).toBeInTheDocument()
+  })
+
+  it('keeps moderation unavailable to regular accounts throughout navigation', async () => {
+    resetSmokeClient('user')
+    const user = userEvent.setup()
+    render(<App />)
+    await screen.findByText('Demo calculus book')
+    expect(screen.queryByRole('button', { name: 'Moderate listings' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('menuitem', { name: 'View profile' }))
+    await waitFor(() => expect(screen.getByText('Account group: User')).toBeInTheDocument())
+    expect(screen.queryByRole('button', { name: 'Moderate listings' })).not.toBeInTheDocument()
+  })
 })

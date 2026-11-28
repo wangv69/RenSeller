@@ -1,5 +1,6 @@
 import type { Listing } from './listing'
 import DeleteListingButton from './DeleteListingButton'
+import ReportUserButton from '../reports/ReportUserButton'
 
 type ListingDetailsProps = {
   listing: Listing
@@ -63,6 +64,11 @@ export default function ListingDetails({
             A campus pickup listing in {listing.condition.toLowerCase()}. Message the seller to ask
             a question or arrange a convenient meeting time.
           </p>
+          <ReportUserButton
+            key={`${currentUserId}:${listing.sellerId}`}
+            userId={currentUserId}
+            targetId={listing.sellerId}
+          />
           <div className="listing-modal-actions">
             {currentUserId === listing.sellerId && (
               <DeleteListingButton

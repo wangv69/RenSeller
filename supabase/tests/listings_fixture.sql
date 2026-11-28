@@ -31,3 +31,22 @@ create policy legacy_access on public.listings for all using (true) with check (
 grant update (name) on public.listings to authenticated;
 insert into public.listings (id, seller_id, name, price, category, condition)
 values (-1, '00000000-0000-0000-0000-000000000001', 'Existing book', 5, 'Textbooks', 'New');
+
+-- Minimal existing marketplace tables exercise stale-JWT restrictions independently
+-- of unrelated purchase/messaging migrations.
+create table public.direct_messages(id bigint generated always as identity, sender_id uuid, recipient_id uuid, body text);
+create table public.marketplace_transactions(id bigint generated always as identity, buyer_id uuid);
+alter table public.direct_messages enable row level security;
+alter table public.marketplace_transactions enable row level security;
+grant select, insert on public.direct_messages, public.marketplace_transactions to authenticated;
+grant usage on sequence public.direct_messages_id_seq, public.marketplace_transactions_id_seq to authenticated;
+create policy legacy_messages on public.direct_messages for all to authenticated using(true) with check(true);
+create policy legacy_transactions on public.marketplace_transactions for all to authenticated using(true) with check(true);
+
+create schema storage;
+create table storage.objects(id bigint generated always as identity, bucket_id text, name text);
+grant usage on schema storage to authenticated;
+grant all on storage.objects to authenticated;
+grant usage on sequence storage.objects_id_seq to authenticated;
+alter table storage.objects enable row level security;
+create policy legacy_storage on storage.objects for all to authenticated using(true) with check(true);

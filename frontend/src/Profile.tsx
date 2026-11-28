@@ -1,8 +1,10 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
 import { supabase } from './lib/supabase'
 import './Profile.css'
+import AccountStanding from './features/reports/AccountStanding'
 
 type ProfileProps = {
+  userId?: string
   onBack: () => void
   savedListings: SavedListing[]
   onToggleSaved: (id: number) => void
@@ -47,7 +49,7 @@ const listings = [
   { title: 'Vintage varsity jacket', date: 'September 2, 2026', price: '$48', status: 'Sold' },
 ]
 
-export default function Profile({ onBack, savedListings, onToggleSaved }: ProfileProps) {
+export default function Profile({ onBack, savedListings, onToggleSaved, userId }: ProfileProps) {
   const [profileImage, setProfileImage] = useState('')
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
@@ -254,6 +256,7 @@ export default function Profile({ onBack, savedListings, onToggleSaved }: Profil
                   <h2>{fullName || username}</h2>
                   <p className="profile-username">@{username}</p>
                   {group && <p>Account group: {group === 'admin' ? 'Admin' : 'User'}</p>}
+                  {userId && <AccountStanding key={userId} targetId={userId} />}
                 </div>
               </div>
 

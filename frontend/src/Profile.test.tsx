@@ -1,12 +1,17 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import Profile from './Profile'
+import { query } from './test/client'
 
 const { client, bucket } = vi.hoisted(() => {
   const bucket = { upload: vi.fn(), getPublicUrl: vi.fn() }
   return {
     bucket,
-    client: { auth: { getUser: vi.fn(), updateUser: vi.fn() }, storage: { from: vi.fn() } },
+    client: {
+      rpc: vi.fn(),
+      auth: { getUser: vi.fn(), updateUser: vi.fn() },
+      storage: { from: vi.fn() },
+    },
   }
 })
 vi.mock('./lib/supabase', () => ({ supabase: client }))
@@ -58,6 +63,11 @@ it('loads the signed-in user into the form', async () => {
   expect(screen.getByLabelText('Current dorm')).toHaveValue('Bray Hall')
   expect(screen.getByText('@test')).toBeInTheDocument()
   expect(screen.getByText('T')).toBeInTheDocument()
+})
+it('shows database-backed strikes on the signed-in account profile', async () => {
+  client.rpc.mockReturnValue(query({ data: [{ strikes: 2, banned: false }], error: null }))
+  render(<Profile onBack={vi.fn()} savedListings={[]} onToggleSaved={vi.fn()} userId="u1" />)
+  expect(await screen.findByText('Account strikes: 2 / 3')).toBeInTheDocument()
 })
 it.each([
   [undefined, 'User'],

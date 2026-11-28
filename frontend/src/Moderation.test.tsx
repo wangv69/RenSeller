@@ -26,6 +26,19 @@ beforeEach(() => {
   })
 })
 
+it('shows why automatic review needs an administrator', async () => {
+  client.from.mockReturnValue(
+    query({
+      data: [{ ...row, agent_review_reason: 'Photo does not match the title' }],
+      error: null,
+    }),
+  )
+  render(<Moderation onBack={vi.fn()} onModerated={vi.fn()} />)
+  expect(
+    await screen.findByText('Automatic review: Photo does not match the title'),
+  ).toBeInTheDocument()
+})
+
 it('loads pending listings with review details and switches status filters', async () => {
   const request = query({ data: [row], error: null })
   client.from.mockReturnValue(request)
