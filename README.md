@@ -252,3 +252,17 @@ offline send and retry after reconnecting. A third account must not be able to
 read the conversation through the API, and an insert with another user's sender
 ID must be rejected by row-level security. SQL Editor runs as an administrator
 and therefore does not test browser access restrictions.
+
+### Marketplace payments
+
+Apply `supabase/migrations/202611290001_fake_money_setting.sql` after the fake
+wallet migration and deploy the matching frontend. New purchases default to
+in-person payment. Checkout reserves the listing and messages the seller so
+the buyer and seller can arrange pickup and payment. The buyer confirms receipt
+from **Profile → Purchase & listing history**.
+
+Admins with `app_metadata.role` set to `admin` in Supabase Auth can change the
+site-wide **Fake money** setting under **Profile → Marketplace payments**.
+Assign that role through trusted Supabase Auth administration and sign in again
+to pick up the updated session claims. A setting change applies to new orders.
+Pending orders continue with the payment mode they started with.

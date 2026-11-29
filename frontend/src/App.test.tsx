@@ -3,25 +3,27 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import App from './App'
 
-const { client, listingsQuery, favoritesQuery, walletQuery, purchaseQuery, transactionQuery, ratingQuery, bucket, favoriteDeleteChain } = vi.hoisted(() => {
+const { client, listingsQuery, favoritesQuery, walletQuery, settingsQuery, purchaseQuery, transactionQuery, ratingQuery, bucket, favoriteDeleteChain } = vi.hoisted(() => {
   const listingsQuery = { insert: vi.fn(), select: vi.fn(), order: vi.fn(), single: vi.fn(), delete: vi.fn(), eq: vi.fn(), then: vi.fn() }
   const favoritesQuery = { select: vi.fn(), eq: vi.fn(), insert: vi.fn(), delete: vi.fn(), maybeSingle: vi.fn() }
   const bucket = { upload: vi.fn(), remove: vi.fn(), getPublicUrl: vi.fn() }
   const favoriteDeleteChain = { eq: vi.fn() }
+  const settingsQuery = { select: vi.fn(), maybeSingle: vi.fn() }
   const walletQuery = { select: vi.fn(), eq: vi.fn(), maybeSingle: vi.fn() }
   const purchaseQuery = { select: vi.fn(), eq: vi.fn() }
   const transactionQuery = { select: vi.fn(), eq: vi.fn(), then: vi.fn() }
   const ratingQuery = { select: vi.fn(), then: vi.fn() }
   favoriteDeleteChain.eq.mockReturnValue({ eq: vi.fn().mockResolvedValue({ error: null }) })
   const client = { auth: { getUser: vi.fn() }, from: vi.fn(), storage: { from: vi.fn() }, channel: vi.fn(), removeChannel: vi.fn(), rpc: vi.fn() }
-  return { client, listingsQuery, favoritesQuery, walletQuery, purchaseQuery, transactionQuery, ratingQuery, bucket, favoriteDeleteChain }
+  return { client, listingsQuery, favoritesQuery, walletQuery, settingsQuery, purchaseQuery, transactionQuery, ratingQuery, bucket, favoriteDeleteChain }
 })
 const changeHandlers: Record<string, (payload: unknown) => void> = {}
 const changeChannel = { on: vi.fn(), subscribe: vi.fn() }
+let accountMetadata: { app_metadata?: { role: string }; user_metadata?: { role: string } }
 vi.mock('./lib/supabase', () => ({ supabase: client }))
 vi.mock('./Auth', () => ({
   default: function TestAuth({ onProfileOpen, onSessionChange }: { onProfileOpen: () => void; onSessionChange: (session: unknown) => void }) {
-    useEffect(() => onSessionChange({ access_token: 'test-token', user: { id: 'user-1', email: 'test@rpi.edu', user_metadata: { full_name: 'Test Student' } } }), [onSessionChange])
+    useEffect(() => onSessionChange({ access_token: 'test-token', user: { id: 'user-1', email: 'test@rpi.edu', ...accountMetadata } }), [onSessionChange])
     return <button type="button" onClick={onProfileOpen}>Account</button>
   },
 }))
@@ -29,6 +31,7 @@ vi.mock('./Messages', () => ({ default: () => null }))
 
 beforeEach(() => {
   vi.resetAllMocks()
+  accountMetadata = {}
   client.auth.getUser.mockResolvedValue({ data: { user: { id: 'user-1', user_metadata: {} } }, error: null })
   client.rpc.mockResolvedValue({ data: { transaction_id: 4, balance: 488, seller_id: 'user-2' }, error: null })
   listingsQuery.select.mockReturnValue(listingsQuery)
@@ -45,6 +48,8 @@ beforeEach(() => {
     : { data: [{ id: 9, title: 'Calculus book', seller_name: 'Alex Student', amount: 35, purchased_at: '2026-11-01T12:00:00Z', status: 'Completed' }], error: null }))
   favoritesQuery.maybeSingle.mockResolvedValue({ data: { balance: 500 }, error: null })
   favoritesQuery.insert.mockResolvedValue({ error: null })
+  settingsQuery.select.mockReturnValue(settingsQuery)
+  settingsQuery.maybeSingle.mockResolvedValue({ data: { fake_money_enabled: true } })
   walletQuery.select.mockReturnValue(walletQuery)
   walletQuery.eq.mockReturnValue(walletQuery)
   walletQuery.maybeSingle.mockResolvedValue({ data: { balance: 500 }, error: null })
@@ -65,6 +70,7 @@ beforeEach(() => {
   listingsQuery.single.mockResolvedValue({ data: { id: 3, name: 'New book', price: 15, category: ['Textbooks'], condition: 'Good condition', seller_id: 'user-1', image_path: null }, error: null })
   client.from.mockImplementation((table: string) => {
     if (table === 'listings') return listingsQuery
+    if (table === 'marketplace_settings') return settingsQuery
     if (table === 'fake_wallets') return walletQuery
     if (table === 'purchases') return purchaseQuery
     if (table === 'marketplace_transactions') return transactionQuery
@@ -271,7 +277,7 @@ it('opens transaction confirmation and confirms buying an item', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Buy item' }))
   expect(await screen.findByRole('heading', { name: 'Confirm purchase' })).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Confirm purchase' }))
-  await waitFor(() => expect(client.rpc).toHaveBeenCalledWith('start_purchase', { p_listing_id: 2 }))
+  await waitFor(() => expect(client.rpc).toHaveBeenCalledWith('start_purchase', { p_listing_id: 2, p_fake_money_enabled: true }))
   expect(await screen.findByText(/Purchase started/)).toBeInTheDocument()
 })
 
@@ -434,4 +440,92 @@ it('cancels a pending purchase and refunds the wallet', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Cancel purchase' }))
   expect(await screen.findByRole('status')).toHaveTextContent('Purchase canceled')
   expect(client.rpc).toHaveBeenCalledWith('cancel_purchase', { p_transaction_id: 8 })
+})
+
+it('lets a trusted admin turn fake money off and back on', async () => {
+  accountMetadata = { app_metadata: { role: 'admin' } }
+  client.rpc.mockResolvedValue({ error: null })
+  await start()
+  fireEvent.click(screen.getByRole('button', { name: 'Account' }))
+  const toggle = await screen.findByRole('switch', { name: 'Fake money' })
+  fireEvent.click(toggle)
+  await waitFor(() => expect(toggle).not.toBeChecked())
+  expect(client.rpc).toHaveBeenCalledWith('set_fake_money_enabled', { p_enabled: false })
+  expect(screen.queryByText('$500')).not.toBeInTheDocument()
+  fireEvent.click(toggle)
+  await waitFor(() => expect(toggle).toBeChecked())
+  expect(client.rpc).toHaveBeenCalledWith('set_fake_money_enabled', { p_enabled: true })
+})
+
+it('keeps the previous setting when an admin update fails', async () => {
+  accountMetadata = { app_metadata: { role: 'admin' } }
+  let finish: (result: unknown) => void = () => undefined
+  client.rpc.mockReturnValue(new Promise((resolve) => { finish = resolve }))
+  await start()
+  fireEvent.click(screen.getByRole('button', { name: 'Account' }))
+  const toggle = await screen.findByRole('switch', { name: 'Fake money' })
+  fireEvent.click(toggle)
+  expect(toggle).toBeDisabled()
+  await act(() => finish({ error: { message: 'Update failed' } }))
+  expect(screen.getByRole('alert')).toHaveTextContent('Update failed')
+  expect(toggle).toBeChecked()
+  expect(toggle).toBeEnabled()
+})
+
+it('hides admin controls from a user with an editable admin role', async () => {
+  accountMetadata = { user_metadata: { role: 'admin' } }
+  await start()
+  fireEvent.click(screen.getByRole('button', { name: 'Account' }))
+  expect(await screen.findByRole('button', { name: 'Purchase & listing history' })).toBeInTheDocument()
+  expect(screen.queryByRole('switch')).not.toBeInTheDocument()
+})
+
+it('arranges an in-person purchase without using the wallet', async () => {
+  settingsQuery.maybeSingle.mockResolvedValue({ data: { fake_money_enabled: false } })
+  walletQuery.maybeSingle.mockResolvedValue({ data: { balance: 0 } })
+  client.rpc.mockResolvedValue({ data: { balance: null }, error: null })
+  await start()
+  expect(screen.queryByText('$500')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByText('Desk lamp'))
+  fireEvent.click(screen.getByRole('button', { name: 'Buy item' }))
+  const checkout = screen.getByRole('dialog', { name: 'Confirm purchase' })
+  expect(checkout).toHaveTextContent(/pay in person/i)
+  expect(checkout).not.toHaveTextContent('Current balance')
+  fireEvent.click(within(checkout).getByRole('button', { name: 'Confirm purchase' }))
+  await waitFor(() => expect(client.rpc).toHaveBeenCalledWith('start_purchase', { p_listing_id: 2, p_fake_money_enabled: false }))
+  expect(await screen.findByRole('status')).toHaveTextContent(/arrange pickup/i)
+})
+
+it('blocks checkout when the marketplace setting cannot be loaded', async () => {
+  settingsQuery.maybeSingle.mockResolvedValue({ data: null, error: { message: 'Settings offline' } })
+  await start()
+  fireEvent.click(screen.getByText('Desk lamp'))
+  expect(screen.getByRole('button', { name: 'Buy item' })).toBeDisabled()
+  expect(screen.getByRole('dialog')).toHaveTextContent('Checkout is unavailable')
+})
+
+it('reloads changed checkout terms and waits for another confirmation', async () => {
+  client.rpc.mockResolvedValueOnce({ error: { code: 'PT409', message: 'Payment mode changed' } })
+  await start()
+  fireEvent.click(screen.getByText('Desk lamp'))
+  fireEvent.click(screen.getByRole('button', { name: 'Buy item' }))
+  settingsQuery.maybeSingle.mockResolvedValue({ data: { fake_money_enabled: false } })
+  const checkout = screen.getByRole('dialog', { name: 'Confirm purchase' })
+  fireEvent.click(within(checkout).getByRole('button', { name: 'Confirm purchase' }))
+  expect(await within(checkout).findByRole('alert')).toHaveTextContent('Payment mode changed')
+  await within(checkout).findByText(/pay in person/i)
+  expect(client.rpc).toHaveBeenCalledTimes(1)
+})
+
+it('reports an in-person cancellation without claiming a refund', async () => {
+  settingsQuery.maybeSingle.mockResolvedValue({ data: { fake_money_enabled: false } })
+  transactionQuery.then.mockImplementation((resolve) => Promise.resolve({ data: [{ id: 8, listing_id: 2, seller_id: 'user-2', amount: 5 }], error: null }).then(resolve))
+  client.rpc.mockResolvedValue({ data: { refund: null }, error: null })
+  await start()
+  fireEvent.click(screen.getByRole('button', { name: 'Account' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Purchase & listing history' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Cancel purchase' }))
+  const notice = await screen.findByRole('status')
+  expect(notice).toHaveTextContent('Purchase canceled')
+  expect(notice).not.toHaveTextContent(/refunded/i)
 })

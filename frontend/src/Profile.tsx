@@ -1,4 +1,4 @@
-import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useEffect, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
 import { supabase } from './lib/supabase'
 import './Profile.css'
 
@@ -9,7 +9,8 @@ type ProfileProps = {
   onToggleSaved: (id: number) => void
   onDeleteListing: (listing: SavedListing) => void
   purchases?: Purchase[]
-  walletBalance?: number
+  walletBalance?: number | null
+  marketplaceSettings?: ReactNode
   pendingTransactions?: PendingTransaction[]
   onConfirmReceived?: (transactionId: string) => void
   onCancelPurchase?: (transactionId: string) => void
@@ -116,6 +117,7 @@ export default function Profile({
   onDeleteListing,
   purchases = [],
   walletBalance = 500,
+  marketplaceSettings,
   pendingTransactions = [],
   onConfirmReceived,
   onCancelPurchase,
@@ -253,11 +255,12 @@ export default function Profile({
         </aside>
 
         <div className="profile-content">
+          {marketplaceSettings}
           {feedback && <p className={`profile-feedback ${feedback.type}`} role="status">{feedback.message}</p>}
           {activeSection === 'information' ? <>
             <div className="profile-panel profile-identity-panel">
               <div className="profile-picture-wrap"><div className="profile-picture">{profileImage ? <img src={profileImage} alt="Profile" /> : initial}</div><label className="upload-picture">Change picture<input type="file" accept="image/*" onChange={uploadProfileImage} /></label></div>
-              <div><p className="eyebrow">ACCOUNT DETAILS</p><h2>{fullName || username}</h2><p className="profile-username">@{username}</p><p className="profile-username">★ {rating ? `${rating.average.toFixed(1)} · ${rating.count} ratings` : 'No ratings yet'}</p><p className="profile-wallet">${walletBalance.toFixed(2).replace(/\.00$/, '')}</p></div>
+              <div><p className="eyebrow">ACCOUNT DETAILS</p><h2>{fullName || username}</h2><p className="profile-username">@{username}</p><p className="profile-username">★ {rating ? `${rating.average.toFixed(1)} · ${rating.count} ratings` : 'No ratings yet'}</p>{walletBalance !== null && <p className="profile-wallet">${walletBalance.toFixed(2).replace(/\.00$/, '')}</p>}</div>
             </div>
 
             <form className="profile-panel profile-form" onSubmit={saveInformation}>

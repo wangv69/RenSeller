@@ -7,6 +7,7 @@ import Auth from './Auth'
 import Profile, { SellerProfile, type Purchase, type PendingTransaction } from './Profile'
 import { useListingChanges } from './useListingChanges'
 import SmartSearchButton from './SmartSearchButton'
+import MarketplacePaymentSettings from './MarketplacePaymentSettings'
 import type { SmartFilters } from './lib/smartSearch'
 
 type Listing = {
@@ -26,6 +27,11 @@ const listingImageFallback = 'https://placehold.co/900x700?text=No+photo'
 
 const categories = ['All listings', 'Textbooks', 'Electronics', 'Furniture', 'Clothing', 'Tickets']
 const listingCategories = categories.filter((c) => c !== 'All listings')
+
+async function readFakeMoneySetting() {
+  const result = await supabase?.from('marketplace_settings').select('fake_money_enabled').maybeSingle()
+  return result?.data?.fake_money_enabled ?? null
+}
 
 type ListingRow = {
   id: number
@@ -78,8 +84,12 @@ function App() {
   const [currentUserProfile, setCurrentUserProfile] = useState({ fullName: '', email: '', dorm: '' })
   const [purchases, setPurchases] = useState<Purchase[]>([])
   const [walletBalance, setWalletBalance] = useState(500)
+  const [paymentSetting, setPaymentSetting] = useState<{ userId: string; enabled: boolean | null }>()
+  const sessionUserId = session?.user.id
+  const fakeMoneyEnabled = paymentSetting?.userId === sessionUserId ? paymentSetting?.enabled : undefined
   const [pendingTransactions, setPendingTransactions] = useState<PendingTransaction[]>([])
   const [showPurchaseConfirm, setShowPurchaseConfirm] = useState(false)
+  const [startingPurchase, setStartingPurchase] = useState(false)
   const [purchaseError, setPurchaseError] = useState<string | null>(null)
   const [purchaseMessage, setPurchaseMessage] = useState<string | null>(null)
   const [ratingTransaction, setRatingTransaction] = useState<PendingTransaction | null>(null)
@@ -211,6 +221,15 @@ function App() {
   }, [])
 
   useEffect(() => {
+    if (!sessionUserId) return
+    let active = true
+    void readFakeMoneySetting().then((enabled) => {
+      if (active) setPaymentSetting({ userId: sessionUserId, enabled })
+    })
+    return () => { active = false }
+  }, [sessionUserId])
+
+  useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadListings()
   }, [loadListings])
@@ -283,24 +302,33 @@ function App() {
   }
 
   async function confirmPurchase() {
-    if (!supabase || !selectedListing) return
+    if (!supabase || !selectedListing || !sessionUserId || typeof fakeMoneyEnabled !== 'boolean' || startingPurchase) return
     setPurchaseError(null)
-    const listingPrice = Number(selectedListing.price.replace('$', ''))
-    if (listingPrice > walletBalance) {
-      setPurchaseError('Insufficient fake money.')
-      return
+    setStartingPurchase(true)
+    try {
+      const { data, error } = await supabase.rpc('start_purchase', {
+        p_listing_id: selectedListing.id,
+        p_fake_money_enabled: fakeMoneyEnabled,
+      })
+      if (error) {
+        setPurchaseError(error.message)
+        if (error.code === 'PT409') {
+          setPaymentSetting({ userId: sessionUserId, enabled: await readFakeMoneySetting() })
+        }
+        return
+      }
+      const result = data as { balance?: number } | null
+      if (typeof result?.balance === 'number') setWalletBalance(result.balance)
+      setListings((current) => current.filter((listing) => listing.id !== selectedListing.id))
+      setShowPurchaseConfirm(false)
+      setSelectedListing(null)
+      setPurchaseMessage(fakeMoneyEnabled
+        ? 'Purchase started. The seller has been sent an automated direct message.'
+        : 'Purchase started. Check Messages to arrange pickup and pay the seller in person.')
+      await loadListings()
+    } finally {
+      setStartingPurchase(false)
     }
-    const { data, error } = await supabase.rpc('start_purchase', { p_listing_id: selectedListing.id })
-    if (error) {
-      setPurchaseError(error.message)
-      return
-    }
-    const result = data as { balance?: number } | null
-    if (typeof result?.balance === 'number') setWalletBalance(result.balance)
-    setListings((current) => current.filter((listing) => listing.id !== selectedListing.id))
-    setShowPurchaseConfirm(false)
-    setSelectedListing(null)
-    setPurchaseMessage('Purchase started. The seller has been sent an automated direct message.')
   }
 
   async function confirmReceived(transactionId: string) {
@@ -324,9 +352,12 @@ function App() {
       return
     }
     const result = data as { refund?: number } | null
-    if (typeof result?.refund === 'number') setWalletBalance((current) => current + (result.refund ?? 0))
+    const refund = result?.refund
+    if (typeof refund === 'number') setWalletBalance((current) => current + refund)
     setPendingTransactions((current) => current.filter((item) => item.id !== transactionId))
-    setPurchaseMessage('Purchase canceled. Your fake money was refunded and the item was returned to the listings.')
+    setPurchaseMessage(typeof refund === 'number'
+      ? 'Purchase canceled. Your fake money was refunded and the item was returned to the listings.'
+      : 'Purchase canceled. The item was returned to the listings.')
     await loadListings()
   }
 
@@ -515,7 +546,7 @@ function App() {
           <a className="wordmark" href="#top" aria-label="RenSeller home"><span>REN</span>SELLER</a>
           <p className="campus-note">THE RPI STUDENT MARKETPLACE</p>
           <nav className="account-nav" aria-label="Account navigation">
-            {session && <span className="wallet-home-balance">${walletBalance.toFixed(2).replace(/\.00$/, '')}</span>}
+            {session && fakeMoneyEnabled && <span className="wallet-home-balance">${walletBalance.toFixed(2).replace(/\.00$/, '')}</span>}
             {session && (
               <button className="text-button messages-nav-button" type="button" onClick={() => setShowMessages(true)}>
                 Messages
@@ -545,7 +576,14 @@ function App() {
             onToggleSaved={toggleFavorite}
             onDeleteListing={deleteListing}
             purchases={purchases}
-            walletBalance={walletBalance}
+            walletBalance={fakeMoneyEnabled ? walletBalance : null}
+            marketplaceSettings={session && session.user.app_metadata?.role === 'admin' && (
+              <MarketplacePaymentSettings
+                key={session.user.id}
+                enabled={fakeMoneyEnabled}
+                onChange={(enabled) => setPaymentSetting({ userId: session.user.id, enabled })}
+              />
+            )}
             pendingTransactions={pendingTransactions}
             onConfirmReceived={confirmReceived}
             onCancelPurchase={cancelPurchase}
@@ -709,7 +747,8 @@ function App() {
                 )
               ) : (
                 <>
-                  <button className="sell-button" type="button" onClick={() => { setPurchaseError(null); setShowPurchaseConfirm(true) }}>Buy item</button>
+                  <button className="sell-button" type="button" disabled={typeof fakeMoneyEnabled !== 'boolean'} onClick={() => { setPurchaseError(null); setShowPurchaseConfirm(true) }}>Buy item</button>
+                  {session && fakeMoneyEnabled === null && <p>Checkout is unavailable. Reload the page to try again.</p>}
                   <button className="sell-button" type="button" disabled title="Open Messages from the navigation to contact a student">Message seller <span>→</span></button>
                 </>
               )}</div>{deleteError && <p role="alert">{deleteError}</p>}</div></div></div>}
@@ -717,18 +756,21 @@ function App() {
       {showPurchaseConfirm && selectedListing && (
         <div className="modal-backdrop" role="presentation">
           <div className="transaction-modal" role="dialog" aria-modal="true" aria-labelledby="purchase-title">
-            <p className="eyebrow">FAKE MONEY TRANSACTION</p>
             <h2 id="purchase-title">Confirm purchase</h2>
             <p>{selectedListing.title}</p>
             <div className="transaction-summary">
               <span>Price <strong>{selectedListing.price}</strong></span>
-              <span>Current balance <strong>${walletBalance.toFixed(2)}</strong></span>
-              <span>Balance after purchase <strong>${Math.max(0, walletBalance - Number(selectedListing.price.replace('$', ''))).toFixed(2)}</strong></span>
+              {fakeMoneyEnabled === true && <>
+                <span>Current fake money balance <strong>${walletBalance.toFixed(2)}</strong></span>
+                <span>Balance after purchase <strong>${Math.max(0, walletBalance - Number(selectedListing.price.replace('$', ''))).toFixed(2)}</strong></span>
+              </>}
             </div>
+            {fakeMoneyEnabled === false && <p>Arrange pickup with the seller in Messages and pay in person. Confirm receipt after you get the item.</p>}
+            {fakeMoneyEnabled === null && <p>Checkout is unavailable. Reload the page to try again.</p>}
             {purchaseError && <p role="alert">{purchaseError}</p>}
             <div className="modal-actions">
-              <button className="cancel-button" type="button" onClick={() => setShowPurchaseConfirm(false)}>Cancel</button>
-              <button className="sell-button" type="button" onClick={confirmPurchase}>Confirm purchase</button>
+              <button className="cancel-button" type="button" disabled={startingPurchase} onClick={() => setShowPurchaseConfirm(false)}>Cancel</button>
+              <button className="sell-button" type="button" disabled={startingPurchase || typeof fakeMoneyEnabled !== 'boolean'} onClick={confirmPurchase}>Confirm purchase</button>
             </div>
           </div>
         </div>

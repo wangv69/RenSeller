@@ -40,7 +40,21 @@ GitHub Actions runs frontend coverage, lint, build, and backend coverage on push
 
 ## Remaining integration work
 
-The suites use synthetic fixtures and mock Supabase/PostgreSQL boundaries. They do not prove actual email delivery, hosted redirects, JWT signature verification against a deployed JWKS endpoint, database migrations/RLS, two-account realtime delivery, or browser layout. The React entrypoint is excluded from unit coverage because it only mounts the application; include it in future browser smoke tests.
+The unit suites use synthetic fixtures and mock Supabase/PostgreSQL boundaries. They do not prove actual email delivery, hosted redirects, JWT signature verification against a deployed JWKS endpoint, database migrations/RLS, two-account realtime delivery, or browser layout. The React entrypoint is excluded from unit coverage because it only mounts the application; include it in future browser smoke tests.
+
+The marketplace payment integration test runs the SQL migrations in isolated,
+in-memory PostgreSQL with synthetic Supabase roles and JWT claims. It checks
+admin permissions, cross-account isolation, in-person purchases, and settlement
+of preexisting demo escrow. Run it from the repository root using a temporary
+PGlite installation:
+
+```sh
+npm install --prefix <scratch-directory> --no-save @electric-sql/pglite@0.6.1
+node supabase/tests/fake_money_setting.mjs <scratch-directory>/node_modules/@electric-sql/pglite/dist/index.js
+```
+
+This test exercises database writes and RLS. Verification of delivery through
+hosted Supabase Realtime still requires separate browser sessions.
 
 Before changing SQL policies, run isolated Supabase integration checks for anonymous access, non-RPI users, participant-only reads, sender spoofing, self-messaging, nonmember recipients, immutable messages, and body limits (blank, 1, 2000, 2001 characters). Verify directory synchronization for confirmation, ban/deletion and metadata changes. Never run destructive fixtures against production.
 
