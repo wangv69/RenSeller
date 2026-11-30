@@ -10,9 +10,9 @@ type Account = {
   account_group: 'user' | 'admin'
   eligible: boolean
 }
-type Props = { userId: string; onBack: () => void }
+type Props = { userId: string }
 
-export default function Users({ userId, onBack }: Props) {
+export default function Users({ userId }: Props) {
   const [search, setSearch] = useState('')
   const [query, setQuery] = useState('')
   const [offset, setOffset] = useState(0)
@@ -117,9 +117,6 @@ export default function Users({ userId, onBack }: Props) {
   return (
     <section className="moderation-page page-width users-page" aria-labelledby="users-title">
       <header className="users-page-header">
-        <button className="back-button" type="button" disabled={saving} onClick={onBack}>
-          Back to listings
-        </button>
         <p className="eyebrow">ADMINISTRATION</p>
         <h1 id="users-title">Manage users</h1>
         <p>

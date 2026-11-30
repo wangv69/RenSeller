@@ -7,9 +7,6 @@
   line-height: 1.1;
   margin-bottom: 12px;
 }
-.moderation-page > .back-button {
-  margin-bottom: 20px;
-}
 .moderation-page > p:not([role]):not(.eyebrow) {
   color: var(--muted);
   font-size: 14px;

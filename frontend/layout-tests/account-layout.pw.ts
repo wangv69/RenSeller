@@ -16,7 +16,7 @@ test.beforeEach(async ({ page }) => {
   })
 })
 
-test('opens profile directly and returns home through the brand from every admin page', async ({
+test('uses the brand for home navigation across account, seller and admin pages', async ({
   page,
 }) => {
   await page.goto('/layout-tests/index.html?view=app')
@@ -26,13 +26,24 @@ test('opens profile directly and returns home through the brand from every admin
   ).toBeVisible()
   for (const view of ['Manage users', 'Moderate listings', 'Review user reports']) {
     await header.getByRole('button', { name: view, exact: true }).click()
+    await expect(page.getByRole('button', { name: /Back to listings/i })).toHaveCount(0)
     await header.getByRole('button', { name: /smoke/i }).click()
     await expect(page.getByRole('heading', { name: /^Profile$/i })).toBeVisible()
+    await expect(page.getByRole('button', { name: /Back to listings/i })).toHaveCount(0)
     await header.getByRole('button', { name: view, exact: true }).click()
     await header.getByRole('link', { name: 'RenSeller home' }).click()
     await expect(page.getByRole('heading', { name: /^Freshly listed$/i })).toBeVisible()
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
   }
+  await page
+    .getByRole('button', { name: /^D Listed by Demo Seller$/ })
+    .first()
+    .click()
+  await expect(page.getByRole('region', { name: 'Demo Seller' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Back to listings/i })).toHaveCount(0)
+  await header.getByRole('link', { name: 'RenSeller home' }).click()
+  await expect(page.getByRole('heading', { name: /^Freshly listed$/i })).toBeVisible()
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
 })
 
 test('aligns account search controls and uses compact account rows', async ({ page }, testInfo) => {

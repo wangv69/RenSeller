@@ -13,7 +13,7 @@ type Report = {
 }
 type Decision = 'strike' | 'dismiss'
 
-export default function ReportReview({ userId, onBack }: { userId: string; onBack: () => void }) {
+export default function ReportReview({ userId }: { userId: string }) {
   const [reports, setReports] = useState<Report[]>([])
   const [offset, setOffset] = useState(0)
   const [revision, setRevision] = useState(0)
@@ -104,9 +104,6 @@ export default function ReportReview({ userId, onBack }: { userId: string; onBac
   }
   return (
     <section className="moderation-page report-review page-width" aria-labelledby="reports-title">
-      <button className="back-button" disabled={saving} type="button" onClick={onBack}>
-        Back to listings
-      </button>
       <h1 id="reports-title">User reports</h1>
       <p>
         Review evidence before issuing a strike. Three upheld reports ban the account. Another admin

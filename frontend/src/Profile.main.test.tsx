@@ -178,21 +178,18 @@ it('uploads a profile picture', async () => {
   expect(bucket.upload).toHaveBeenCalled()
 })
 
-it('renders a read-only seller profile and handles back navigation', () => {
-  const onBack = vi.fn()
+it('renders a read-only seller profile without redundant back navigation', () => {
   render(
     <SellerProfile
       sellerName="Jordan Student"
       listings={[listing]}
       profile={{ fullName: 'Jordan Student', email: 'jordan@rpi.edu', dorm: 'Bray Hall' }}
       savedListings={[]}
-      onBack={onBack}
     />,
   )
   expect(screen.getAllByRole('heading', { name: 'Jordan Student' }).length).toBeGreaterThan(0)
   expect(screen.getByText('jordan@rpi.edu')).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: '← Back to listings' }))
-  expect(onBack).toHaveBeenCalledOnce()
+  expect(screen.queryByRole('button', { name: /Back to listings/ })).not.toBeInTheDocument()
 })
 
 it('validates the RPI email and password mismatch', async () => {

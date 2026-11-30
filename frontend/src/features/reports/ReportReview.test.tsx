@@ -19,14 +19,14 @@ beforeEach(() => {
 })
 it('does not describe a failed report request as an empty queue', async () => {
   client.rpc.mockReturnValue(query({ data: null, error: { message: 'Reports unavailable' } }))
-  render(<ReportReview userId="admin" onBack={vi.fn()} />)
+  render(<ReportReview userId="admin" />)
   await screen.findByRole('alert')
   expect(screen.queryByText('No pending reports.')).not.toBeInTheDocument()
 })
 it.each(['Issue strike', 'Dismiss report'])(
   'reviews a report with an explicit reason (%s)',
   async (action) => {
-    render(<ReportReview userId="admin" onBack={vi.fn()} />)
+    render(<ReportReview userId="admin" />)
     expect(screen.getByText('Loading reports...')).toBeInTheDocument()
     fireEvent.click(await screen.findByRole('button', { name: action }))
     fireEvent.click(screen.getByRole('button', { name: 'Confirm report decision' }))
@@ -44,19 +44,19 @@ it.each(['Issue strike', 'Dismiss report'])(
   },
 )
 it('locks conflicted reviews and supports cancellation', async () => {
-  render(<ReportReview userId="reporter" onBack={vi.fn()} />)
+  render(<ReportReview userId="reporter" />)
   expect(await screen.findByRole('button', { name: 'Issue strike' })).toBeDisabled()
 })
 it('shows queue failures, refreshes and handles empty results', async () => {
   client.rpc.mockReturnValue(query({ data: null, error: { message: 'Admin required' } }))
-  render(<ReportReview userId="admin" onBack={vi.fn()} />)
+  render(<ReportReview userId="admin" />)
   expect(await screen.findByRole('alert')).toHaveTextContent('Admin required')
   client.rpc.mockReturnValue(query({ data: [], error: null }))
   fireEvent.click(screen.getByRole('button', { name: 'Refresh reports' }))
   expect(await screen.findByText('No pending reports.')).toBeInTheDocument()
 })
 it('keeps failed decisions open for retry or cancellation', async () => {
-  render(<ReportReview userId="admin" onBack={vi.fn()} />)
+  render(<ReportReview userId="admin" />)
   fireEvent.click(await screen.findByRole('button', { name: 'Issue strike' }))
   fireEvent.change(screen.getByLabelText('Review reason'), {
     target: { value: 'Evidence checked' },
@@ -68,7 +68,7 @@ it('keeps failed decisions open for retry or cancellation', async () => {
   expect(screen.queryByLabelText('Review reason')).not.toBeInTheDocument()
 })
 it('disables pending mutations and aborts them on unmount', async () => {
-  const view = render(<ReportReview userId="admin" onBack={vi.fn()} />)
+  const view = render(<ReportReview userId="admin" />)
   fireEvent.click(await screen.findByRole('button', { name: 'Issue strike' }))
   fireEvent.change(screen.getByLabelText('Review reason'), {
     target: { value: 'Evidence checked' },
@@ -85,7 +85,7 @@ it('paginates and aborts obsolete queue loads', async () => {
   client.rpc.mockReturnValue(
     query({ data: Array.from({ length: 51 }, (_, id) => ({ ...row, id })), error: null }),
   )
-  const view = render(<ReportReview userId="admin" onBack={vi.fn()} />)
+  const view = render(<ReportReview userId="admin" />)
   fireEvent.click(await screen.findByRole('button', { name: 'Next reports' }))
   await waitFor(() =>
     expect(client.rpc).toHaveBeenCalledWith('list_user_reports', { page_offset: 50 }),

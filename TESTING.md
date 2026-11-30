@@ -340,3 +340,21 @@ report for exact lines. Dependency installation, lint, production build and
 format checking passed. All 302 backend tests also passed on Windows and in
 Docker with 100% statement/branch coverage; no backend or migration behavior
 changed in this layout follow-up.
+
+
+### Shared home navigation follow-up
+
+Removed page-level Back to listings buttons from Profile, seller profiles, Users,
+listing moderation and report review. All five use the persistent RenSeller home
+link. Removed obsolete page back-callback props and spacing rules; the empty saved
+list Browse listings action and dialog/conversation controls retain their purpose.
+Five new integration regressions first failed because the redundant buttons were
+present, then passed after removal. The existing workflow tests now return through
+the shared brand. Desktop/mobile browser cases also cover seller-page navigation
+and assert that these duplicate buttons are absent.
+
+The final frontend suite passes 298 tests on Windows and in Docker, with host
+coverage of 97.47% lines, 95.13% statements, 94.94% functions and 89.01% branches.
+All eight browser checks, dependency installation, lint, build and format checking
+pass. No backend or SQL changes were needed; the 302-test host/Docker backend
+validation above still applies.

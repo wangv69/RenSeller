@@ -24,7 +24,6 @@ export type SellerProfileProps = {
   listings: SavedListing[]
   profile?: { fullName: string; email: string; dorm: string }
   savedListings: SavedListing[]
-  onBack: () => void
   soldListings?: SavedListing[]
   rating?: { average: number; count: number }
 }

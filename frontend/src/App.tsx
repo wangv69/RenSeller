@@ -237,21 +237,12 @@ function App() {
           </div>
         )}
         {showReports && session?.user.app_metadata?.group === 'admin' ? (
-          <ReportReview
-            key={session.user.id}
-            userId={session.user.id}
-            onBack={() => setShowReports(false)}
-          />
+          <ReportReview key={session.user.id} userId={session.user.id} />
         ) : showUsers && session?.user.app_metadata?.group === 'admin' ? (
-          <Users
-            key={session.user.id}
-            userId={session.user.id}
-            onBack={() => setShowUsers(false)}
-          />
+          <Users key={session.user.id} userId={session.user.id} />
         ) : showModeration && session?.user.app_metadata?.group === 'admin' ? (
           <Moderation
             key={session.user.id}
-            onBack={() => setShowModeration(false)}
             onModerated={(id) => {
               setListings((current) => current.filter((listing) => listing.id !== id))
               setFavorites((current) => current.filter((favorite) => favorite !== id))
@@ -281,7 +272,6 @@ function App() {
                 ? listings.filter((listing) => favorites.includes(listing.id))
                 : []
             }
-            onBack={returnHome}
           />
         ) : currentPage === 'profile' ? (
           <Profile

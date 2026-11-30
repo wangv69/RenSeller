@@ -214,9 +214,6 @@ export default function Profile({
   return (
     <section className="profile-page page-width" aria-labelledby="profile-title">
       <div className="profile-page-header">
-        <button className="back-button" type="button" onClick={onBack}>
-          ← Back to listings
-        </button>
         <p className="eyebrow">YOUR ACCOUNT</p>
         <h1 id="profile-title">Profile</h1>
         <p className="profile-subtitle">Manage your student marketplace account and activity.</p>

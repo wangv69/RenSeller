@@ -13,7 +13,7 @@ createRoot(document.getElementById('root')!).render(
     <div className="app-shell">
       <main>
         {query.get('view') === 'users' ? (
-          <Users userId="smoke-student" onBack={() => {}} />
+          <Users userId="smoke-student" />
         ) : (
           <Profile
             userId="smoke-student"

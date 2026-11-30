@@ -244,8 +244,8 @@ it('shows an empty saved state that returns to listings', async () => {
   fireEvent.click(screen.getByRole('button', { name: /Saved listings/ }))
   expect(screen.getByText('No saved listings yet')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: /Browse listings/ }))
-  fireEvent.click(screen.getByRole('button', { name: /Back to listings/ }))
-  expect(props.onBack).toHaveBeenCalledTimes(2)
+  expect(screen.queryByRole('button', { name: /Back to listings/ })).not.toBeInTheDocument()
+  expect(props.onBack).toHaveBeenCalledOnce()
 })
 it('lists saved listings and removes one', async () => {
   const props = await renderProfile([saved])

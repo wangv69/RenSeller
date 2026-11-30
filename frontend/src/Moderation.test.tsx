@@ -27,7 +27,7 @@ beforeEach(() => {
 })
 it('does not describe a failed review request as an empty queue', async () => {
   client.from.mockReturnValue(query({ data: null, error: { message: 'Review unavailable' } }))
-  render(<Moderation onBack={vi.fn()} onModerated={vi.fn()} />)
+  render(<Moderation onModerated={vi.fn()} />)
   await screen.findByRole('alert')
   expect(screen.queryByText('No listings in this queue.')).not.toBeInTheDocument()
 })
@@ -36,7 +36,7 @@ it('shows all categories when reviewing a multi-category listing', async () => {
   client.from.mockReturnValue(
     query({ data: [{ ...row, category: ['Textbooks', 'Furniture'] }], error: null }),
   )
-  render(<Moderation onBack={vi.fn()} onModerated={vi.fn()} />)
+  render(<Moderation onModerated={vi.fn()} />)
   expect(await screen.findByText(/Textbooks, Furniture/)).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Review Review this book' }))
   expect(screen.getByRole('heading', { name: 'Review this book', level: 2 })).toBeInTheDocument()
@@ -49,7 +49,7 @@ it('shows why automatic review needs an administrator', async () => {
       error: null,
     }),
   )
-  render(<Moderation onBack={vi.fn()} onModerated={vi.fn()} />)
+  render(<Moderation onModerated={vi.fn()} />)
   expect(
     await screen.findByText('Automatic review: Photo does not match the title'),
   ).toBeInTheDocument()
@@ -58,7 +58,7 @@ it('shows why automatic review needs an administrator', async () => {
 it('loads pending listings with review details and switches status filters', async () => {
   const request = query({ data: [row], error: null })
   client.from.mockReturnValue(request)
-  render(<Moderation onBack={vi.fn()} onModerated={vi.fn()} />)
+  render(<Moderation onModerated={vi.fn()} />)
   expect(screen.getByRole('status')).toHaveTextContent('Loading')
   expect(await screen.findByRole('heading', { name: row.name })).toBeInTheDocument()
   expect(screen.getByText(/seller-1/)).toBeInTheDocument()
@@ -69,13 +69,11 @@ it('loads pending listings with review details and switches status filters', asy
   await waitFor(() => expect(request.eq).toHaveBeenCalledWith('moderation_status', 'approved'))
 })
 
-it('shows an empty queue and supports returning to the marketplace', async () => {
+it('shows an empty queue without duplicating shared home navigation', async () => {
   client.from.mockReturnValue(query({ data: [], error: null }))
-  const onBack = vi.fn()
-  render(<Moderation onBack={onBack} onModerated={vi.fn()} />)
+  render(<Moderation onModerated={vi.fn()} />)
   expect(await screen.findByText('No listings in this queue.')).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Back to listings' }))
-  expect(onBack).toHaveBeenCalledOnce()
+  expect(screen.queryByRole('button', { name: 'Back to listings' })).not.toBeInTheDocument()
 })
 
 it.each([false, true])('reports failed loads and allows retry (%s)', async (network) => {
@@ -83,7 +81,7 @@ it.each([false, true])('reports failed loads and allows retry (%s)', async (netw
     if (network) throw new Error('Network unavailable')
     return query({ data: null, error: { message: 'Access denied' } })
   })
-  render(<Moderation onBack={vi.fn()} onModerated={vi.fn()} />)
+  render(<Moderation onModerated={vi.fn()} />)
   expect(await screen.findByRole('alert')).toHaveTextContent(
     network ? 'Network unavailable' : 'Access denied',
   )
@@ -97,7 +95,7 @@ it('ignores a listing response after unmount', async () => {
     resolve = done
   })
   client.from.mockReturnValue({ ...query(null), then: response.then.bind(response) })
-  const { unmount } = render(<Moderation onBack={vi.fn()} onModerated={vi.fn()} />)
+  const { unmount } = render(<Moderation onModerated={vi.fn()} />)
   unmount()
   resolve({ data: [row], error: null })
   await response
@@ -106,7 +104,7 @@ it('ignores a listing response after unmount', async () => {
 
 async function review() {
   const onModerated = vi.fn()
-  const view = render(<Moderation onBack={vi.fn()} onModerated={onModerated} />)
+  const view = render(<Moderation onModerated={onModerated} />)
   fireEvent.click(await screen.findByRole('button', { name: 'Review Review this book' }))
   return { ...view, onModerated }
 }
@@ -212,13 +210,13 @@ it('keeps removed listings read-only', async () => {
   client.from.mockReturnValue(
     query({ data: [{ ...row, moderation_status: 'removed' }], error: null }),
   )
-  render(<Moderation onBack={vi.fn()} onModerated={vi.fn()} />)
+  render(<Moderation onModerated={vi.fn()} />)
   await screen.findByRole('heading', { name: row.name })
   expect(screen.queryByRole('button', { name: /Review Review/ })).not.toBeInTheDocument()
 })
 
 it('clears the previous queue when loading another status fails', async () => {
-  render(<Moderation onBack={vi.fn()} onModerated={vi.fn()} />)
+  render(<Moderation onModerated={vi.fn()} />)
   await screen.findByRole('heading', { name: row.name })
   client.from.mockReturnValue(query({ data: null, error: { message: 'Queue unavailable' } }))
   fireEvent.change(screen.getByLabelText('Listing status'), { target: { value: 'rejected' } })

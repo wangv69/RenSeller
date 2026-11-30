@@ -16,9 +16,9 @@ type ReviewListing = {
   moderation_status: ListingStatus
   agent_review_reason?: string | null
 }
-type ModerationProps = { onBack: () => void; onModerated: (id: number) => void }
+type ModerationProps = { onModerated: (id: number) => void }
 
-export default function Moderation({ onBack, onModerated }: ModerationProps) {
+export default function Moderation({ onModerated }: ModerationProps) {
   const [status, setStatus] = useState<ListingStatus>('pending')
   const [listings, setListings] = useState<ReviewListing[]>([])
   const [loading, setLoading] = useState(true)
@@ -112,9 +112,6 @@ export default function Moderation({ onBack, onModerated }: ModerationProps) {
 
   return (
     <section className="moderation-page page-width" aria-labelledby="moderation-title">
-      <button className="back-button" type="button" disabled={saving} onClick={onBack}>
-        Back to listings
-      </button>
       <p className="eyebrow">ADMINISTRATION</p>
       <h1 id="moderation-title">Listing moderation</h1>
       <p>

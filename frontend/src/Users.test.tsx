@@ -15,12 +15,12 @@ beforeEach(() => {
 })
 it('does not describe a failed directory request as an empty account list', async () => {
   client.rpc.mockReturnValue(query({ data: null, error: { message: 'Directory unavailable' } }))
-  render(<Users userId="self" onBack={vi.fn()} />)
+  render(<Users userId="self" />)
   await screen.findByRole('alert')
   expect(screen.queryByText('No accounts found.')).not.toBeInTheDocument()
 })
 it('loads accounts, protects self and ineligible accounts, and searches by email', async () => {
-  render(<Users userId="self" onBack={vi.fn()} />)
+  render(<Users userId="self" />)
   await screen.findByText('other@rpi.edu')
   expect(screen.getByRole('button', { name: 'Admin role protected admin@rpi.edu' })).toBeDisabled()
   expect(screen.getByRole('button', { name: 'Make admin pending@rpi.edu' })).toBeDisabled()
@@ -36,7 +36,7 @@ it('loads accounts, protects self and ineligible accounts, and searches by email
   )
 })
 it('requires a reason and confirmation before changing the selected account', async () => {
-  render(<Users userId="self" onBack={vi.fn()} />)
+  render(<Users userId="self" />)
   fireEvent.click(await screen.findByRole('button', { name: 'Make admin other@rpi.edu' }))
   fireEvent.click(screen.getByRole('button', { name: 'Confirm role change' }))
   expect(screen.getByRole('alert')).toHaveTextContent('1 to 500')
@@ -59,7 +59,7 @@ it('shows directory failures and supports retry and empty results', async () => 
   client.rpc.mockReturnValue(
     query({ data: null, error: { message: 'Administrator access required' } }),
   )
-  render(<Users userId="self" onBack={vi.fn()} />)
+  render(<Users userId="self" />)
   expect(await screen.findByRole('alert')).toHaveTextContent('Administrator access required')
   client.rpc.mockReturnValue(query({ data: [], error: null }))
   fireEvent.click(screen.getByRole('button', { name: 'Refresh accounts' }))
@@ -77,7 +77,7 @@ it('paginates accounts and returns to the previous page', async () => {
       error: null,
     }),
   )
-  render(<Users userId="self" onBack={vi.fn()} />)
+  render(<Users userId="self" />)
   await screen.findByText('student0@rpi.edu')
   expect(screen.queryByText('student50@rpi.edu')).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Next accounts' }))
@@ -100,7 +100,7 @@ it('aborts directory requests on unmount and displays loading while waiting', ()
   const request = query({ data: [], error: null })
   request.abortSignal.mockReturnValue(new Promise(() => {}))
   client.rpc.mockReturnValue(request)
-  const view = render(<Users userId="self" onBack={vi.fn()} />)
+  const view = render(<Users userId="self" />)
   expect(screen.getByRole('status')).toHaveTextContent('Loading accounts')
   view.unmount()
   expect(request.abortSignal.mock.calls[0][0].aborted).toBe(true)
@@ -108,7 +108,7 @@ it('aborts directory requests on unmount and displays loading while waiting', ()
 
 it('protects every admin from demotion, including another admin', async () => {
   client.rpc.mockReturnValue(query({ data: [{ ...rows[1], account_group: 'admin' }], error: null }))
-  render(<Users userId="self" onBack={vi.fn()} />)
+  render(<Users userId="self" />)
   const action = await screen.findByRole('button', { name: 'Admin role protected other@rpi.edu' })
   expect(action).toBeDisabled()
   fireEvent.click(action)
@@ -120,11 +120,11 @@ it('reports thrown network failures for account loading', async () => {
   client.rpc.mockImplementation(() => {
     throw new Error('Network unavailable')
   })
-  render(<Users userId="self" onBack={vi.fn()} />)
+  render(<Users userId="self" />)
   expect(await screen.findByRole('alert')).toHaveTextContent('Network unavailable')
 })
 it('keeps failed decisions visible and permits cancelling', async () => {
-  render(<Users userId="self" onBack={vi.fn()} />)
+  render(<Users userId="self" />)
   fireEvent.click(await screen.findByRole('button', { name: 'Make admin other@rpi.edu' }))
   fireEvent.change(screen.getByLabelText('Reason for role change'), {
     target: { value: 'Team moderator' },

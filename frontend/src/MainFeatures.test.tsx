@@ -379,7 +379,7 @@ it('shows a seller profile and returns to listings', async () => {
   expect((await screen.findAllByRole('heading', { name: 'Other student' })).length).toBeGreaterThan(
     0,
   )
-  fireEvent.click(screen.getByRole('button', { name: '← Back to listings' }))
+  fireEvent.click(screen.getByRole('link', { name: 'RenSeller home' }))
   expect(await screen.findByText('Calculus book')).toBeInTheDocument()
 })
 

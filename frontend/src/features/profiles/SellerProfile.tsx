@@ -7,7 +7,6 @@ export default function SellerProfile({
   savedListings,
   soldListings = [],
   rating,
-  onBack,
 }: SellerProfileProps) {
   const purchases: Purchase[] = []
   const fullName = profile?.fullName || sellerName
@@ -16,9 +15,6 @@ export default function SellerProfile({
   return (
     <section className="profile-page page-width" aria-labelledby="seller-profile-title">
       <div className="profile-page-header">
-        <button className="back-button" type="button" onClick={onBack}>
-          ← Back to listings
-        </button>
         <p className="eyebrow">RPI STUDENT</p>
         <h1 id="seller-profile-title">{sellerName}</h1>
         <p className="profile-subtitle">Listings from this RenSeller member.</p>
