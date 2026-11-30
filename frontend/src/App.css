@@ -75,6 +75,7 @@
   color: var(--rpi-red);
 }
 .sell-button {
+  min-height: 44px;
   background: var(--rpi-red);
   border: 0;
   border-radius: 0;
@@ -114,6 +115,19 @@
 .smart-search-actions p {
   color: var(--rpi-red-dark);
   font-size: 13px;
+  margin: 0;
+}
+.smart-search-actions .feedback-notice {
+  flex-basis: 100%;
+  margin: 0;
+}
+.delete-listing-controls {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.delete-listing-controls > p {
+  font-size: 14px;
   margin: 0;
 }
 .search-box {
@@ -315,6 +329,7 @@ h2 {
   margin: 8px 0 0;
 }
 .filter-button {
+  min-height: 44px;
   background: white;
   border: 1px solid #b7b9ba;
   border-radius: 0;
@@ -475,6 +490,8 @@ h3 {
   z-index: 10;
 }
 .sell-modal {
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
   background: var(--paper);
   border-radius: 0;
   box-shadow: 0 18px 60px #0004;
@@ -502,12 +519,14 @@ h3 {
   top: 12px;
 }
 .listing-modal {
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
   background: var(--paper);
   box-shadow: 0 18px 60px #0004;
   display: grid;
   grid-template-columns: minmax(260px, 0.95fr) minmax(300px, 1.05fr);
   max-width: 820px;
-  overflow: hidden;
+  overflow-x: hidden;
   position: relative;
   width: 100%;
 }
@@ -584,6 +603,9 @@ h3 {
   text-transform: uppercase;
 }
 .sell-modal input {
+  font-size: 14px;
+  min-height: 44px;
+  text-transform: none;
   background: white;
   border: 1px solid #b7b9ba;
   border-radius: 0;
@@ -593,6 +615,9 @@ h3 {
   width: 100%;
 }
 .sell-modal select {
+  font-size: 14px;
+  min-height: 44px;
+  text-transform: none;
   background: white;
   border: 1px solid #b7b9ba;
   border-radius: 0;
@@ -634,11 +659,14 @@ h3 {
 }
 .modal-actions {
   display: flex;
+  align-items: stretch;
+  flex-wrap: wrap;
   gap: 10px;
   justify-content: end;
   margin-top: 28px;
 }
 .cancel-button {
+  min-height: 44px;
   background: transparent;
   border: 1px solid #b7b9ba;
   border-radius: 0;
@@ -754,6 +782,10 @@ h3 {
   color: var(--rpi-red);
 }
 .transaction-modal {
+  border: 1px solid var(--line);
+  box-shadow: 0 18px 60px #0004;
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
   background: var(--paper);
   max-width: 460px;
   padding: 32px;
@@ -770,6 +802,9 @@ h3 {
 .transaction-summary span {
   display: flex;
   justify-content: space-between;
+  font-size: 14px;
+  gap: 16px;
+  line-height: 1.5;
 }
 .transaction-notice {
   align-items: center;
@@ -797,10 +832,36 @@ h3 {
   flex-wrap: wrap;
 }
 .rating-actions button {
-  background: transparent;
-  border: 0;
+  background: white;
+  border: 1px solid var(--line);
   color: #b58a00;
   cursor: pointer;
   font-size: 22px;
-  padding: 2px;
+  height: 44px;
+  padding: 0;
+  width: 44px;
+  flex: 0 0 44px;
+}
+.rating-actions button:hover:not(:disabled) {
+  background: #fff4df;
+  border-color: #b58a00;
+}
+.transaction-modal h2 {
+  font-size: 28px;
+  margin-bottom: 12px;
+}
+.transaction-modal > p:not(.eyebrow) {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.transaction-modal .rating-actions {
+  gap: 8px;
+  margin-block: 20px;
+}
+.action-row {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
 }

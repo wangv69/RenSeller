@@ -5,6 +5,7 @@ import { categories, type Listing } from './listing'
 import ListingCard from './ListingCard'
 import SmartSearchButton from './SmartSearchButton'
 import type { SmartFilters } from '../../lib/smartSearch'
+import './Marketplace.css'
 
 type MarketplaceProps = {
   listings: Listing[]
@@ -94,14 +95,6 @@ export default function Marketplace({
             />,
             searchActionsTarget,
           )}
-        {maxPrice !== null && (
-          <p>
-            Under ${maxPrice}{' '}
-            <button type="button" aria-label="Clear price limit" onClick={() => setMaxPrice(null)}>
-              &times;
-            </button>
-          </p>
-        )}
       </div>
       <section className="welcome-band">
         <div className="page-width welcome-content">
@@ -163,10 +156,10 @@ export default function Marketplace({
         </div>
       </section>
 
-      <section className="listings-section page-width">
+      <section className="listings-section page-width" aria-labelledby="listings-title">
         <div className="listing-heading">
           <div>
-            <h2>Freshly listed</h2>
+            <h2 id="listings-title">Freshly listed</h2>
             <p>{visibleListings.length} items listed by RPI students</p>
           </div>
           <button
@@ -180,6 +173,20 @@ export default function Marketplace({
           </button>
         </div>
 
+        {maxPrice !== null && (
+          <div className="active-listing-filters" aria-label="Active listing filters">
+            <span className="active-filter-chip">
+              Under ${maxPrice}
+              <button
+                type="button"
+                aria-label="Clear price limit"
+                onClick={() => setMaxPrice(null)}
+              >
+                &times;
+              </button>
+            </span>
+          </div>
+        )}
         {showFilters && (
           <div className="listing-filters" id="listing-filters">
             <label>

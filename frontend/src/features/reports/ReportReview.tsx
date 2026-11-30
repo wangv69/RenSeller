@@ -133,22 +133,28 @@ export default function ReportReview({ userId }: { userId: string }) {
                 <p>Reporter: {report.reporter_id}</p>
                 <p>{report.reason}</p>
                 <p>{new Date(report.created_at).toLocaleString()}</p>
-                <button
-                  className="filter-button"
-                  disabled={saving || userId === report.reporter_id || userId === report.target_id}
-                  type="button"
-                  onClick={() => choose(report, 'strike')}
-                >
-                  Issue strike
-                </button>
-                <button
-                  className="filter-button"
-                  disabled={saving || userId === report.reporter_id || userId === report.target_id}
-                  type="button"
-                  onClick={() => choose(report, 'dismiss')}
-                >
-                  Dismiss report
-                </button>
+                <div className="action-row">
+                  <button
+                    className="filter-button"
+                    disabled={
+                      saving || userId === report.reporter_id || userId === report.target_id
+                    }
+                    type="button"
+                    onClick={() => choose(report, 'strike')}
+                  >
+                    Issue strike
+                  </button>
+                  <button
+                    className="filter-button"
+                    disabled={
+                      saving || userId === report.reporter_id || userId === report.target_id
+                    }
+                    type="button"
+                    onClick={() => choose(report, 'dismiss')}
+                  >
+                    Dismiss report
+                  </button>
+                </div>
               </div>
             </article>
           ))}
@@ -170,22 +176,24 @@ export default function ReportReview({ userId }: { userId: string }) {
               onChange={(event) => setReason(event.target.value)}
             />
           </label>
-          <button
-            className="sell-button"
-            type="button"
-            disabled={saving}
-            onClick={() => void confirmDecision()}
-          >
-            {saving ? 'Saving decision...' : 'Confirm report decision'}
-          </button>
-          <button
-            className="text-button"
-            type="button"
-            disabled={saving}
-            onClick={() => setSelection(null)}
-          >
-            Cancel decision
-          </button>
+          <div className="action-row">
+            <button
+              className="sell-button"
+              type="button"
+              disabled={saving}
+              onClick={() => void confirmDecision()}
+            >
+              {saving ? 'Saving decision...' : 'Confirm report decision'}
+            </button>
+            <button
+              className="text-button"
+              type="button"
+              disabled={saving}
+              onClick={() => setSelection(null)}
+            >
+              Cancel decision
+            </button>
+          </div>
         </div>
       )}
       <Pagination

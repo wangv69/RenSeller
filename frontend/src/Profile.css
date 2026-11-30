@@ -213,6 +213,9 @@
 }
 .profile-form input,
 .profile-form select {
+  font-size: 14px;
+  min-height: 44px;
+  text-transform: none;
   background: #f8f8f7;
   border: 1px solid #b7b9ba;
   border-radius: 0;
@@ -264,6 +267,7 @@
   flex-direction: column;
   flex: 0 0 auto;
   gap: 5px;
+  max-width: 100%;
 }
 .history-price strong {
   font-family: 'Roboto Condensed', sans-serif;
@@ -440,6 +444,14 @@
     align-items: start;
     flex-direction: row;
     gap: 11px;
+    flex-wrap: wrap;
+    width: 100%;
+  }
+  .history-price .rating-actions {
+    flex-basis: 100%;
+  }
+  .history-price .remove-saved-button {
+    margin-left: 0;
   }
   .saved-listing-row {
     align-items: start;

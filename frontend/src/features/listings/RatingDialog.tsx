@@ -35,7 +35,7 @@ export default function RatingDialog({
             </button>
           ))}
         </div>
-        <button type="button" disabled={busy} onClick={onClose}>
+        <button className="cancel-button" type="button" disabled={busy} onClick={onClose}>
           Maybe later
         </button>
       </div>

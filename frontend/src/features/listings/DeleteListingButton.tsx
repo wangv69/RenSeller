@@ -1,3 +1,4 @@
+import FeedbackNotice from '../../components/FeedbackNotice'
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 
@@ -57,36 +58,38 @@ export default function DeleteListingButton({ listingId, userId, onDeleted }: Pr
   }
 
   return (
-    <div>
+    <div className="delete-listing-controls">
       {confirming ? (
         <>
           <p>Delete this listing permanently?</p>
-          <button
-            type="button"
-            className="cancel-button"
-            disabled={deleting}
-            onClick={() => {
-              setConfirming(false)
-              setError(null)
-            }}
-          >
-            Keep listing
-          </button>
-          <button
-            type="button"
-            className="sell-button"
-            disabled={deleting}
-            onClick={() => void deleteListing()}
-          >
-            {deleting ? 'Deleting…' : 'Yes, delete it'}
-          </button>
+          <div className="action-row">
+            <button
+              type="button"
+              className="cancel-button"
+              disabled={deleting}
+              onClick={() => {
+                setConfirming(false)
+                setError(null)
+              }}
+            >
+              Keep listing
+            </button>
+            <button
+              type="button"
+              className="sell-button"
+              disabled={deleting}
+              onClick={() => void deleteListing()}
+            >
+              {deleting ? 'Deleting…' : 'Yes, delete it'}
+            </button>
+          </div>
         </>
       ) : (
         <button type="button" className="cancel-button" onClick={() => setConfirming(true)}>
           Delete listing
         </button>
       )}
-      {error && <p role="alert">{error}</p>}
+      {error && <FeedbackNotice kind="error">{error}</FeedbackNotice>}
     </div>
   )
 }

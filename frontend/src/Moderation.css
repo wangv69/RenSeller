@@ -63,7 +63,7 @@
   margin-bottom: 8px;
 }
 .moderation-card .filter-button {
-  min-height: 40px;
+  min-height: 44px;
 }
 .moderation-review {
   margin-top: 24px;
@@ -76,11 +76,21 @@
   display: grid;
   gap: 8px;
   margin-bottom: 16px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
 }
 .moderation-review textarea {
+  background: white;
+  border: 1px solid #b7b9ba;
+  border-radius: 0;
+  color: var(--ink);
   min-height: 100px;
   padding: 12px;
   font: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  width: 100%;
 }
 .moderation-actions {
   display: flex;

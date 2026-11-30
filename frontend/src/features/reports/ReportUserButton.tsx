@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { supabase } from '../../lib/supabase'
 import './Reports.css'
+import FeedbackNotice from '../../components/FeedbackNotice'
 
 type Props = { userId: string | null; targetId: string }
 
@@ -51,7 +52,7 @@ export default function ReportUserButton({ userId, targetId }: Props) {
   if (!userId || !targetId || userId === targetId) return null
   return (
     <div className="user-report">
-      {notice && <p role="status">{notice}</p>}
+      {notice && <FeedbackNotice kind="success">{notice}</FeedbackNotice>}
       {open ? (
         <form onSubmit={submitReport}>
           <p>
@@ -66,22 +67,24 @@ export default function ReportUserButton({ userId, targetId }: Props) {
               onChange={(event) => setReason(event.target.value)}
             />
           </label>
-          {error && <p role="alert">{error}</p>}
-          <button className="filter-button" disabled={saving} type="submit">
-            {saving ? 'Submitting report...' : 'Submit report'}
-          </button>
-          <button
-            className="text-button"
-            disabled={saving}
-            type="button"
-            onClick={() => {
-              setOpen(false)
-              setReason('')
-              setError('')
-            }}
-          >
-            Cancel report
-          </button>
+          {error && <FeedbackNotice kind="error">{error}</FeedbackNotice>}
+          <div className="action-row">
+            <button className="filter-button" disabled={saving} type="submit">
+              {saving ? 'Submitting report...' : 'Submit report'}
+            </button>
+            <button
+              className="cancel-button"
+              disabled={saving}
+              type="button"
+              onClick={() => {
+                setOpen(false)
+                setReason('')
+                setError('')
+              }}
+            >
+              Cancel report
+            </button>
+          </div>
         </form>
       ) : (
         <button

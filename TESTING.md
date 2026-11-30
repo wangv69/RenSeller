@@ -383,3 +383,10 @@ maps the reports/account-standing/account-directory errors to existing migration
 provides metadata-only checks, and documents the PostgREST cache refresh. These
 checks do not establish which migrations are deployed to the hosted project;
 no production database was contacted or modified.
+
+### Website style audit
+
+See [the November 30 style audit](docs/UI_STYLE_AUDIT_2026-11-30.md) for the pages
+reviewed, observed failing geometry tests, consistent form/action styles and
+conversation-report alignment checks. The browser suite now has 40 cases across
+desktop/mobile; frontend/backend suites retain 302 tests each on host/Docker.

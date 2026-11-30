@@ -1,3 +1,4 @@
+import FeedbackNotice from '../../components/FeedbackNotice'
 import { useEffect, useRef, useState } from 'react'
 import { SmartSearchError, interpretSearch, type SmartFilters } from '../../lib/smartSearch'
 
@@ -48,7 +49,11 @@ export default function SmartSearchButton({ query, accessToken, onResult }: Prop
       >
         {loading ? 'Thinking…' : 'Smart search'}
       </button>
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <FeedbackNotice kind="error" compact>
+          {error}
+        </FeedbackNotice>
+      )}
     </>
   )
 }

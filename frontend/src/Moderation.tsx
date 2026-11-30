@@ -223,22 +223,24 @@ export default function Moderation({ onModerated }: ModerationProps) {
                 Confirm {decision} for “{selected.name}”?{' '}
                 {decision === 'remove' && 'This hides the listing from the marketplace.'}
               </p>
-              <button
-                className="sell-button"
-                type="button"
-                disabled={saving}
-                onClick={() => void confirmDecision()}
-              >
-                {saving ? 'Saving decision...' : `Confirm ${decision}`}
-              </button>
-              <button
-                className="cancel-button"
-                type="button"
-                disabled={saving}
-                onClick={() => setDecision(null)}
-              >
-                Cancel decision
-              </button>
+              <div className="action-row">
+                <button
+                  className="sell-button"
+                  type="button"
+                  disabled={saving}
+                  onClick={() => void confirmDecision()}
+                >
+                  {saving ? 'Saving decision...' : `Confirm ${decision}`}
+                </button>
+                <button
+                  className="cancel-button"
+                  type="button"
+                  disabled={saving}
+                  onClick={() => setDecision(null)}
+                >
+                  Cancel decision
+                </button>
+              </div>
             </div>
           ) : (
             <div className="moderation-actions">

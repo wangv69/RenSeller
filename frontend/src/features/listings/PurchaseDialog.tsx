@@ -1,4 +1,5 @@
 import type { Listing } from './listing'
+import FeedbackNotice from '../../components/FeedbackNotice'
 
 export default function PurchaseDialog({
   listing,
@@ -38,9 +39,9 @@ export default function PurchaseDialog({
             <strong>${Math.max(0, balance - Number(listing.price.slice(1))).toFixed(2)}</strong>
           </span>
         </div>
-        {error && <p role="alert">{error}</p>}
+        {error && <FeedbackNotice kind="error">{error}</FeedbackNotice>}
         <div className="modal-actions">
-          <button type="button" disabled={busy} onClick={onClose}>
+          <button className="cancel-button" type="button" disabled={busy} onClick={onClose}>
             Cancel
           </button>
           <button className="sell-button" type="button" disabled={busy} onClick={onConfirm}>

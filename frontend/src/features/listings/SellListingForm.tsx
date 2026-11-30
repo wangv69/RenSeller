@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { supabase } from '../../lib/supabase'
 import { listingCategories } from './listing'
+import FeedbackNotice from '../../components/FeedbackNotice'
 
 type SellListingFormProps = {
   isOpen: boolean
@@ -222,7 +223,7 @@ export default function SellListingForm({ isOpen, onClose, onCreated }: SellList
             <option>Fair</option>
           </select>
         </label>
-        {formError && <p role="alert">{formError}</p>}
+        {formError && <FeedbackNotice kind="error">{formError}</FeedbackNotice>}
         <div className="modal-actions">
           <button
             className="cancel-button"
