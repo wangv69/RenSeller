@@ -241,3 +241,13 @@ production build and formatting passed. Seller-profile sales/saved/self-detail
 rendering and remaining callback/error guards are still included in coverage and
 partly uncovered; see the generated report for exact lines. The final CSS merge
 keeps both branches' rules once, rather than duplicating the base styles.
+
+### GitHub runner database startup
+
+The first merged Actions run passed frontend checks but failed PostgreSQL startup
+before backend SQL assertions. A focused Linux regression then failed for both
+disposable fixtures because `unix_socket_directories` was `/var/run/postgresql`.
+Both fixtures now explicitly disable Unix sockets and use loopback TCP; startup
+failures also print the disposable server log. This leaves hosted connections
+and production database code unchanged. The regression exercises actual server
+configuration rather than mocking subprocess arguments.

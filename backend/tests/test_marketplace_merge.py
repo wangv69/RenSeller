@@ -9,7 +9,7 @@ import tempfile
 import psycopg
 import pytest
 
-from test_listing_moderation import ADMIN, OTHER, SELLER, login, moderate, create_listing
+from test_listing_moderation import ADMIN, OTHER, SELLER, login, moderate, create_listing, database
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -17,6 +17,12 @@ ROOT = Path(__file__).resolve().parents[2]
 def test_migration_versions_are_unique():
     versions = [path.name.split('_')[0] for path in (ROOT / 'supabase/migrations').glob('*.sql')]
     assert len(versions) == len(set(versions)), 'Supabase requires unique migration versions'
+
+
+@pytest.mark.parametrize('fixture_name', ['database', 'merged_database'])
+def test_disposable_databases_need_only_loopback_tcp(request, fixture_name):
+    connection = request.getfixturevalue(fixture_name)
+    assert connection.execute("select current_setting('listen_addresses'), current_setting('unix_socket_directories')").fetchone() == ('127.0.0.1', '')
 
 
 @pytest.fixture(scope='module')
@@ -31,7 +37,13 @@ def merged_database():
             listener.bind(('127.0.0.1', 0))
             port = listener.getsockname()[1]
         subprocess.run(['initdb', '-D', cluster, '-U', 'postgres', '-A', 'trust', '--no-locale', '--encoding=UTF8'], check=True, capture_output=True)
-        subprocess.run(['pg_ctl', '-D', cluster, '-l', str(Path(directory) / 'postgres.log'), '-o', f'-h 127.0.0.1 -p {port}', '-w', 'start'], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        # The CI runner cannot write the system Unix-socket directory. All
+        # fixture/worker connections use TCP; avoid creating Unix sockets.
+        try:
+            subprocess.run(['pg_ctl', '-D', cluster, '-l', str(Path(directory) / 'postgres.log'), '-o', f'-h 127.0.0.1 -p {port} -c unix_socket_directories=', '-w', 'start'], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except subprocess.CalledProcessError:
+            print((Path(directory) / 'postgres.log').read_text(encoding='utf-8', errors='replace'))
+            raise
         try:
             with psycopg.connect(host='127.0.0.1', port=port, user='postgres', dbname='postgres', autocommit=True) as connection:
                 connection.execute((ROOT / 'supabase/tests/listings_fixture.sql').read_text())

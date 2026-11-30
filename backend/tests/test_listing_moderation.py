@@ -30,7 +30,13 @@ def database():
             listener.bind(('127.0.0.1', 0))
             port = listener.getsockname()[1]
         subprocess.run([initdb, '-D', str(cluster), '-U', 'postgres', '-A', 'trust', '--no-locale', '--encoding=UTF8'], check=True, capture_output=True)
-        subprocess.run([pg_ctl, '-D', str(cluster), '-l', str(Path(directory) / 'postgres.log'), '-o', f'-h 127.0.0.1 -p {port}', '-w', 'start'], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        # The CI runner cannot write the system Unix-socket directory. All
+        # fixture/worker connections use TCP; avoid creating Unix sockets.
+        try:
+            subprocess.run([pg_ctl, '-D', str(cluster), '-l', str(Path(directory) / 'postgres.log'), '-o', f'-h 127.0.0.1 -p {port} -c unix_socket_directories=', '-w', 'start'], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except subprocess.CalledProcessError:
+            print((Path(directory) / 'postgres.log').read_text(encoding='utf-8', errors='replace'))
+            raise
         try:
             with psycopg.connect(host='127.0.0.1', port=port, user='postgres', dbname='postgres', autocommit=True) as connection:
                 connection.execute((ROOT / 'supabase/tests/listings_fixture.sql').read_text())

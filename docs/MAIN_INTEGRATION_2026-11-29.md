@@ -113,3 +113,10 @@ Host and Docker checks passed 272 frontend tests and 296 backend tests. Frontend
 lint, build and formatting passed. Backend statement/branch coverage is 100%; host
 frontend line coverage is 97.35% and branch coverage is 88.59%. The final build
 retains the existing bundle-size warning; it is not a failed build.
+
+The initial GitHub backend job exposed a runner-only PostgreSQL startup failure.
+Two Linux regression cases confirmed both fixtures relied on the system Unix
+socket directory. Fixtures now use only loopback TCP and print startup diagnostics.
+The empty Unix socket setting is documented in the
+[PostgreSQL connection settings](https://www.postgresql.org/docs/18/runtime-config-connection.html#GUC-UNIX-SOCKET-DIRECTORIES).
+No application database connection or hosted setting was changed.
