@@ -1,3 +1,4 @@
+import FeedbackNotice from '../../components/FeedbackNotice'
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { categories, type Listing } from './listing'
@@ -200,14 +201,15 @@ export default function Marketplace({
           </div>
         )}
         {loading ? (
-          <p>Loading…</p>
+          <FeedbackNotice kind="info">Loading…</FeedbackNotice>
         ) : error ? (
-          <div>
-            <p role="alert">{error}</p>
-            <button type="button" onClick={() => onRetry()}>
-              Retry listings
-            </button>
-          </div>
+          <FeedbackNotice
+            kind="error"
+            title="Listings unavailable"
+            action={{ label: 'Retry listings', onClick: onRetry }}
+          >
+            {error}
+          </FeedbackNotice>
         ) : visibleListings.length > 0 ? (
           <div className="listing-grid">
             {visibleListings.map((listing) => (

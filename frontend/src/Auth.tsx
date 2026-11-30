@@ -1,3 +1,4 @@
+import FeedbackNotice from './components/FeedbackNotice'
 import { useEffect, useRef, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './lib/supabase'
@@ -240,7 +241,12 @@ export default function Auth({ onSessionChange, onProfileOpen }: AuthProps) {
     <>
       {session ? (
         <div className="profile-menu">
-          <button className="profile-trigger" type="button" aria-haspopup="true">
+          <button
+            className="profile-trigger"
+            type="button"
+            aria-haspopup="true"
+            onClick={onProfileOpen}
+          >
             <span className="profile-avatar">{profileInitial}</span>
             <span>{profileUsername}</span>
             <span className="profile-chevron" aria-hidden="true">
@@ -392,9 +398,9 @@ export default function Auth({ onSessionChange, onProfileOpen }: AuthProps) {
                   </button>
                 )}
                 {authMessage && (
-                  <p className={`auth-message ${authMessageType}`} role="status">
+                  <FeedbackNotice kind={authMessageType} role="status">
                     {authMessage}
-                  </p>
+                  </FeedbackNotice>
                 )}
                 <div className="modal-actions">
                   <button

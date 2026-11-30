@@ -49,6 +49,14 @@ function submit() {
   fireEvent.submit(screen.getByRole('dialog').querySelector('form')!)
 }
 
+it('opens the profile immediately when the signed-in profile button is clicked', async () => {
+  auth.getSession.mockResolvedValue({ data: { session }, error: null })
+  const onProfileOpen = vi.fn()
+  render(<Auth onProfileOpen={onProfileOpen} onSessionChange={vi.fn()} />)
+  fireEvent.click(await screen.findByRole('button', { name: /test/ }))
+  expect(onProfileOpen).toHaveBeenCalledTimes(1)
+})
+
 it('normalizes sign-in credentials and exposes the resulting session', async () => {
   auth.signInWithPassword.mockResolvedValue({ data: { session }, error: null })
   await open()

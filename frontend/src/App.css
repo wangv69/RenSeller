@@ -671,9 +671,6 @@ h3 {
   .account-nav {
     gap: 12px;
   }
-  .account-nav .text-button:first-child {
-    display: none;
-  }
   .sell-button {
     padding: 10px 11px;
   }

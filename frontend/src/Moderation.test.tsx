@@ -25,6 +25,12 @@ beforeEach(() => {
     getPublicUrl: () => ({ data: { publicUrl: 'https://cdn.test/book.png' } }),
   })
 })
+it('does not describe a failed review request as an empty queue', async () => {
+  client.from.mockReturnValue(query({ data: null, error: { message: 'Review unavailable' } }))
+  render(<Moderation onBack={vi.fn()} onModerated={vi.fn()} />)
+  await screen.findByRole('alert')
+  expect(screen.queryByText('No listings in this queue.')).not.toBeInTheDocument()
+})
 
 it('shows all categories when reviewing a multi-category listing', async () => {
   client.from.mockReturnValue(

@@ -1,10 +1,11 @@
+import FeedbackNotice from './components/FeedbackNotice'
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
 import { supabase } from './lib/supabase'
 import './Profile.css'
 import type { Purchase, PendingTransaction, SavedListing } from './features/profiles/types'
 export type { Purchase, PendingTransaction } from './features/profiles/types'
 export { default as SellerProfile } from './features/profiles/SellerProfile'
-import AccountStanding from './features/reports/AccountStanding'
+import AccountOverview from './features/profiles/AccountOverview'
 
 type ProfileProps = {
   userId?: string
@@ -248,40 +249,23 @@ export default function Profile({
 
         <div className="profile-content">
           {feedback && (
-            <p className={`profile-feedback ${feedback.type}`} role="status">
+            <FeedbackNotice kind={feedback.type} role="status">
               {feedback.message}
-            </p>
+            </FeedbackNotice>
           )}
           {activeSection === 'information' ? (
             <>
-              <div className="profile-panel profile-identity-panel">
-                <div className="profile-picture-wrap">
-                  <div className="profile-picture">
-                    {profileImage ? <img src={profileImage} alt="Profile" /> : initial}
-                  </div>
-                  <label className="upload-picture">
-                    Change picture
-                    <input type="file" accept="image/*" onChange={uploadProfileImage} />
-                  </label>
-                </div>
-                <div>
-                  <p className="eyebrow">ACCOUNT DETAILS</p>
-                  <h2>{fullName || username}</h2>
-                  <p className="profile-username">@{username}</p>
-                  <p className="profile-username">
-                    ★{' '}
-                    {rating
-                      ? `${rating.average.toFixed(1)} · ${rating.count} ratings`
-                      : 'No ratings yet'}
-                  </p>
-                  {group && <p>Account group: {group === 'admin' ? 'Admin' : 'User'}</p>}
-                  {userId && <AccountStanding key={userId} targetId={userId} />}
-                  <p className="profile-wallet">
-                    <span className="wallet-label">Demo wallet balance</span>
-                    <strong>${walletBalance.toFixed(2).replace(/\.00$/, '')}</strong>
-                  </p>
-                </div>
-              </div>
+              <AccountOverview
+                userId={userId}
+                displayName={fullName || username}
+                username={username}
+                initial={initial}
+                image={profileImage}
+                group={group}
+                rating={rating}
+                balance={walletBalance}
+                onImageChange={uploadProfileImage}
+              />
 
               <form className="profile-panel profile-form" onSubmit={saveInformation}>
                 <div className="profile-panel-heading">

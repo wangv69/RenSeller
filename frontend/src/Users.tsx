@@ -1,6 +1,8 @@
+import FeedbackNotice from './components/FeedbackNotice'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { supabase } from './lib/supabase'
 import './Moderation.css'
+import './Users.css'
 
 type Account = {
   user_id: string
@@ -113,17 +115,19 @@ export default function Users({ userId, onBack }: Props) {
   }
 
   return (
-    <section className="moderation-page page-width" aria-labelledby="users-title">
-      <button className="back-button" type="button" disabled={saving} onClick={onBack}>
-        Back to listings
-      </button>
-      <p className="eyebrow">ADMINISTRATION</p>
-      <h1 id="users-title">Manage users</h1>
-      <p>
-        New accounts are regular users. Collaborators appear here after signing up with their RPI
-        email.
-      </p>
-      <form className="moderation-toolbar" onSubmit={searchAccounts}>
+    <section className="moderation-page page-width users-page" aria-labelledby="users-title">
+      <header className="users-page-header">
+        <button className="back-button" type="button" disabled={saving} onClick={onBack}>
+          Back to listings
+        </button>
+        <p className="eyebrow">ADMINISTRATION</p>
+        <h1 id="users-title">Manage users</h1>
+        <p>
+          New accounts are regular users. Collaborators appear here after signing up with their RPI
+          email.
+        </p>
+      </header>
+      <form className="moderation-toolbar users-search" onSubmit={searchAccounts}>
         <label>
           Search accounts by email
           <input
@@ -148,17 +152,21 @@ export default function Users({ userId, onBack }: Props) {
           Refresh accounts
         </button>
       </form>
-      {notice && <p role="status">{notice}</p>}
-      {error && <p role="alert">{error}</p>}
+      {notice && <FeedbackNotice kind="success">{notice}</FeedbackNotice>}
+      {error && (
+        <FeedbackNotice kind="error" title="Accounts unavailable">
+          {error}
+        </FeedbackNotice>
+      )}
       {loading ? (
-        <p role="status">Loading accounts...</p>
+        <FeedbackNotice kind="info">Loading accounts...</FeedbackNotice>
       ) : accounts.length === 0 ? (
-        <p>No accounts found.</p>
+        !error && <FeedbackNotice kind="info">No accounts found.</FeedbackNotice>
       ) : (
-        <div className="moderation-list">
+        <div className="users-list">
           {accounts.map((account) => (
-            <article className="moderation-card" key={account.user_id}>
-              <div>
+            <article className="user-row" key={account.user_id}>
+              <div className="user-details">
                 <h2>{account.email}</h2>
                 <p>Role: {account.account_group === 'admin' ? 'Admin' : 'Regular user'}</p>
                 {account.user_id === userId ? (
@@ -166,26 +174,26 @@ export default function Users({ userId, onBack }: Props) {
                 ) : (
                   !account.eligible && <p>Account must be confirmed and active before promotion.</p>
                 )}
-                <button
-                  className="filter-button"
-                  type="button"
-                  disabled={
-                    saving ||
-                    account.user_id === userId ||
-                    !account.eligible ||
-                    account.account_group === 'admin'
-                  }
-                  aria-label={`${account.account_group === 'admin' ? 'Admin role protected' : 'Make admin'} ${account.email}`}
-                  onClick={() => {
-                    setSelected(account)
-                    setReason('')
-                    setError('')
-                    setNotice('')
-                  }}
-                >
-                  {account.account_group === 'admin' ? 'Admin role protected' : 'Make admin'}
-                </button>
               </div>
+              <button
+                className="filter-button"
+                type="button"
+                disabled={
+                  saving ||
+                  account.user_id === userId ||
+                  !account.eligible ||
+                  account.account_group === 'admin'
+                }
+                aria-label={`${account.account_group === 'admin' ? 'Admin role protected' : 'Make admin'} ${account.email}`}
+                onClick={() => {
+                  setSelected(account)
+                  setReason('')
+                  setError('')
+                  setNotice('')
+                }}
+              >
+                {account.account_group === 'admin' ? 'Admin role protected' : 'Make admin'}
+              </button>
             </article>
           ))}
         </div>

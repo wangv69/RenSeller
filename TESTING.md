@@ -286,3 +286,57 @@ The full required checks passed: 278 frontend tests on host/Docker, 302 backend
 tests on host/Docker, frontend dependency installation, lint, production builds
 and formatting. Backend coverage stays 100%; host frontend line coverage is
 97.36% and branch coverage is 88.59%. The local frontend image was rebuilt.
+
+
+## Account layout and navigation on November 30
+
+The account directory now uses compact rows with aligned search controls. Profile
+uses a centered content column and a separate account-overview component, with
+avatar, identity, demo wallet and standing arranged for desktop and mobile.
+Shared feedback notices give account, listing, moderation, report and authentication
+messages consistent error, success and loading styles. Failed directory/queue
+requests no longer display a misleading empty-results message.
+
+Regressions were observed before production edits: six browser cases reproduced
+oversized account/profile sections, unequal search-control heights and a displaced
+avatar. Further assertions reproduced wrapped picture captions and misaligned tab
+counts. Six integration cases reproduced Profile/home links being blocked by an
+active admin page, and an Auth case reproduced the profile trigger doing nothing.
+Shared-notice tests initially failed because the component did not exist; three
+page tests reproduced simultaneous error and empty states. Finally, browser checks
+reproduced the brand link scrolling below the header and the reports button being
+hidden on mobile. Each was rerun after its fix.
+
+Run the isolated browser checks with:
+
+```sh
+npm --prefix frontend ci
+cd frontend
+npx playwright install --with-deps chromium
+npm run test:layout
+```
+
+Or run from the repository root:
+
+```sh
+docker compose -f compose.test.yaml run --rm layout-tests
+```
+
+The eight Chromium cases cover 1280px desktop and 390px mobile layouts, direct
+Profile/home navigation from each admin page, search alignment, compact rows,
+profile centering, healthy/failed standing and retry. They assert actual DOM
+geometry and accessible behavior rather than screenshot equality. Screenshots
+are exported to ignored `.layout-artifacts/` in Docker or `frontend/test-results/`
+on the host. CI also runs these checks. The fixture server uses a separate Vite
+configuration and synthetic service client, never loads the real project env,
+and blocks external browser requests. Screenshot review used these fixtures;
+it does not establish live hosted RPC availability or repair missing migrations.
+
+Validation passed 293 frontend unit/integration tests with coverage enabled on
+Windows and in Docker, plus all eight browser checks in Docker. Frontend host
+coverage is 97.39% lines, 95.06% statements, 94.69% functions and 88.92% branches.
+Uncovered callback/error guards remain included in coverage; inspect the generated
+report for exact lines. Dependency installation, lint, production build and
+format checking passed. All 302 backend tests also passed on Windows and in
+Docker with 100% statement/branch coverage; no backend or migration behavior
+changed in this layout follow-up.

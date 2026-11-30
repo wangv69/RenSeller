@@ -1,4 +1,22 @@
 services:
+  layout-tests:
+    image: mcr.microsoft.com/playwright:v1.64.1-noble
+    init: true
+    shm_size: '1gb'
+    working_dir: /tmp/frontend
+    environment:
+      LAYOUT_ARTIFACTS: /artifacts
+    volumes:
+      - ./frontend:/source:ro
+      - ./.layout-artifacts:/artifacts
+    command:
+      - sh
+      - -ec
+      - |
+        cp /source/package.json /source/package-lock.json /source/vite.layout.config.ts /source/playwright.config.ts .
+        cp -r /source/src /source/layout-tests .
+        npm ci
+        npm run test:layout
   frontend-tests:
     image: node:24-alpine
     working_dir: /tmp/frontend

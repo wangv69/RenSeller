@@ -1,3 +1,4 @@
+import FeedbackNotice from '../../components/FeedbackNotice'
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import '../../Moderation.css'
@@ -114,12 +115,16 @@ export default function ReportReview({ userId, onBack }: { userId: string; onBac
       <button className="filter-button" disabled={saving} type="button" onClick={refresh}>
         Refresh reports
       </button>
-      {notice && <p role="status">{notice}</p>}
-      {error && <p role="alert">{error}</p>}
+      {notice && <FeedbackNotice kind="success">{notice}</FeedbackNotice>}
+      {error && (
+        <FeedbackNotice kind="error" title="Reports unavailable">
+          {error}
+        </FeedbackNotice>
+      )}
       {loading ? (
-        <p>Loading reports...</p>
+        <FeedbackNotice kind="info">Loading reports...</FeedbackNotice>
       ) : reports.length === 0 ? (
-        <p>No pending reports.</p>
+        !error && <FeedbackNotice kind="info">No pending reports.</FeedbackNotice>
       ) : (
         <div className="moderation-list">
           {reports.map((report) => (

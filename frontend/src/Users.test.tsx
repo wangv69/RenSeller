@@ -13,6 +13,12 @@ beforeEach(() => {
   vi.resetAllMocks()
   client.rpc.mockReturnValue(query({ data: rows, error: null }))
 })
+it('does not describe a failed directory request as an empty account list', async () => {
+  client.rpc.mockReturnValue(query({ data: null, error: { message: 'Directory unavailable' } }))
+  render(<Users userId="self" onBack={vi.fn()} />)
+  await screen.findByRole('alert')
+  expect(screen.queryByText('No accounts found.')).not.toBeInTheDocument()
+})
 it('loads accounts, protects self and ineligible accounts, and searches by email', async () => {
   render(<Users userId="self" onBack={vi.fn()} />)
   await screen.findByText('other@rpi.edu')

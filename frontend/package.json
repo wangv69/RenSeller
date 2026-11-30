@@ -11,8 +11,10 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "format": "prettier --write src",
-    "format:check": "prettier --check src"
+    "format": "prettier --write src layout-tests playwright.config.ts vite.layout.config.ts",
+    "format:check": "prettier --check src layout-tests playwright.config.ts vite.layout.config.ts",
+    "test:layout": "playwright test",
+    "test:layout:serve": "vite --config vite.layout.config.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.117.2",
@@ -21,6 +23,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "1.64.1",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.8",
@@ -38,7 +41,6 @@
     "typescript": "~6.0.2",
     "typescript-eslint": "^8.69.0",
     "vite": "^8.3.0",
-    "vitest": "^5.0.5",
-    "@vitest/coverage-v8": "^5.0.5"
+    "vitest": "^5.0.5"
   }
 }

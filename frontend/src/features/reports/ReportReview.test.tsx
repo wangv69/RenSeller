@@ -17,6 +17,12 @@ beforeEach(() => {
     query({ data: name === 'list_user_reports' ? [row] : null, error: null }),
   )
 })
+it('does not describe a failed report request as an empty queue', async () => {
+  client.rpc.mockReturnValue(query({ data: null, error: { message: 'Reports unavailable' } }))
+  render(<ReportReview userId="admin" onBack={vi.fn()} />)
+  await screen.findByRole('alert')
+  expect(screen.queryByText('No pending reports.')).not.toBeInTheDocument()
+})
 it.each(['Issue strike', 'Dismiss report'])(
   'reviews a report with an explicit reason (%s)',
   async (action) => {

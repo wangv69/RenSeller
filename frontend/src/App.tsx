@@ -1,3 +1,4 @@
+import FeedbackNotice from './components/FeedbackNotice'
 import { useCallback, useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import Messages from './Messages'
@@ -61,24 +62,38 @@ function App() {
   const [currentPage, setCurrentPage] = useState<'home' | 'profile'>(
     window.location.hash === '#profile' ? 'profile' : 'home',
   )
+  const showMainPage = useCallback((page: 'home' | 'profile') => {
+    setCurrentPage(page)
+    setShowUsers(false)
+    setShowModeration(false)
+    setShowReports(false)
+    setSelectedSellerId(null)
+    setSelectedListing(null)
+    setPurchaseListing(null)
+    setShowSellForm(false)
+    setShowMessages(false)
+    setMessageRecipientId(null)
+    setListingNotice('')
+    if (page === 'home') setSearch('')
+  }, [])
 
   useEffect(() => {
     function handleHashChange() {
       const hash = window.location.hash
-      setCurrentPage(hash === '#profile' ? 'profile' : 'home')
+      showMainPage(hash === '#profile' ? 'profile' : 'home')
     }
 
     window.addEventListener('hashchange', handleHashChange)
     return () => window.removeEventListener('hashchange', handleHashChange)
-  }, [])
+  }, [showMainPage])
 
   function openProfile() {
+    showMainPage('profile')
     window.location.hash = 'profile'
   }
 
   function returnHome() {
-    setSelectedSellerId(null)
-    setCurrentPage('home')
+    showMainPage('home')
     window.location.hash = 'top'
   }
 
@@ -120,10 +135,10 @@ function App() {
   }
 
   return (
-    <div className="app-shell">
+    <div className="app-shell" id="top">
       <header className="site-header">
         <div className="header-top page-width">
-          <a className="wordmark" href="#top" aria-label="RenSeller home">
+          <a className="wordmark" href="#top" aria-label="RenSeller home" onClick={returnHome}>
             <span>REN</span>SELLER
           </a>
           <p className="campus-note">THE RPI STUDENT MARKETPLACE</p>
@@ -205,21 +220,21 @@ function App() {
         </div>
       </header>
 
-      <main id="top">
+      <main id="main-content">
         {account.error && !purchaseListing && (
-          <p className="page-width" role="alert">
-            {account.error}
-          </p>
+          <div className="page-width">
+            <FeedbackNotice kind="error">{account.error}</FeedbackNotice>
+          </div>
         )}
         {account.notice && (
-          <p className="page-width" role="status">
-            {account.notice}
-          </p>
+          <div className="page-width">
+            <FeedbackNotice kind="success">{account.notice}</FeedbackNotice>
+          </div>
         )}
         {listingNotice && (
-          <p className="page-width" role="status">
-            {listingNotice}
-          </p>
+          <div className="page-width">
+            <FeedbackNotice kind="success">{listingNotice}</FeedbackNotice>
+          </div>
         )}
         {showReports && session?.user.app_metadata?.group === 'admin' ? (
           <ReportReview

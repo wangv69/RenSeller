@@ -1,3 +1,4 @@
+import FeedbackNotice from './components/FeedbackNotice'
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from './lib/supabase'
 import { normalizeCategories, type ListingRow } from './features/listings/listing'
@@ -151,12 +152,16 @@ export default function Moderation({ onBack, onModerated }: ModerationProps) {
           Refresh listings
         </button>
       </div>
-      {notice && <p role="status">{notice}</p>}
-      {error && <p role="alert">{error}</p>}
+      {notice && <FeedbackNotice kind="success">{notice}</FeedbackNotice>}
+      {error && (
+        <FeedbackNotice kind="error" title="Review unavailable">
+          {error}
+        </FeedbackNotice>
+      )}
       {loading ? (
-        <p role="status">Loading listings...</p>
+        <FeedbackNotice kind="info">Loading listings...</FeedbackNotice>
       ) : listings.length === 0 ? (
-        <p>No listings in this queue.</p>
+        !error && <FeedbackNotice kind="info">No listings in this queue.</FeedbackNotice>
       ) : (
         <div className="moderation-list">
           {listings.map((listing) => (

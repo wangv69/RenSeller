@@ -11,6 +11,32 @@ vi.mock('./lib/supabase', async () => {
 
 beforeEach(() => resetSmokeClient())
 
+it.each(['Manage users', 'Moderate listings', 'Review user reports'])(
+  'opens Profile directly from %s even when the URL already points to Profile',
+  async (view) => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(await screen.findByRole('menuitem', { name: 'View profile' }))
+    await screen.findByRole('heading', { name: 'Profile' })
+    await user.click(screen.getByRole('button', { name: view }))
+    expect(screen.queryByRole('heading', { name: 'Profile' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('menuitem', { name: 'View profile' }))
+    expect(await screen.findByRole('heading', { name: 'Profile' })).toBeInTheDocument()
+  },
+)
+
+it.each(['Manage users', 'Moderate listings', 'Review user reports'])(
+  'returns home through the brand link from %s without the back button',
+  async (view) => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(await screen.findByRole('link', { name: 'RenSeller home' }))
+    await user.click(screen.getByRole('button', { name: view }))
+    await user.click(screen.getByRole('link', { name: 'RenSeller home' }))
+    expect(await screen.findByRole('heading', { name: 'Freshly listed' })).toBeInTheDocument()
+  },
+)
+
 it('connects a submitted report to the admin queue and prevents reviewing your own report', async () => {
   const user = userEvent.setup()
   render(<App />)
