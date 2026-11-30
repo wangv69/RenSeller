@@ -19,6 +19,14 @@ def test_migration_versions_are_unique():
     assert len(versions) == len(set(versions)), 'Supabase requires unique migration versions'
 
 
+def test_moderation_migrations_leave_the_payment_team_version_available():
+    # feat/purchasing at 5d1d0a8 already owns this published migration version.
+    # Its fake-money toggle has not been merged into main yet.
+    own_versions = [path.name.split('_')[0] for path in (ROOT / 'supabase/migrations').glob('*.sql') if path.name != '202611290001_fake_money_setting.sql']
+    combined = own_versions + ['202611290001']
+    assert len(combined) == len(set(combined)), 'Do not collide with the purchasing team migration'
+
+
 @pytest.mark.parametrize('fixture_name', ['database', 'merged_database'])
 def test_disposable_databases_need_only_loopback_tcp(request, fixture_name):
     connection = request.getfixturevalue(fixture_name)
@@ -122,6 +130,27 @@ def test_unapproved_listing_cannot_be_bought_by_known_id(merged_sql):
     login(sql, OTHER)
     with pytest.raises(psycopg.errors.InsufficientPrivilege):
         start(sql, listing)
+
+
+@pytest.mark.parametrize('status', ['pending', 'rejected', 'removed'])
+def test_listing_guard_survives_replacement_by_a_team_purchase_rpc(merged_sql, status):
+    sql = merged_sql
+    # Exercise a SECURITY DEFINER reservation without copying either team's
+    # payment implementation. This boundary also exists in the two-argument RPC
+    # on feat/purchasing: it reserves the listing for the current buyer.
+    sql.execute('''create function public.integration_reserve(listing_id bigint)
+        returns void language sql security definer set search_path='' as $$
+          update public.listings set status='reserved', reserved_by=auth.uid()
+          where id=listing_id;
+        $$''')
+    login(sql, SELLER)
+    listing = create_listing(sql)
+    if status != 'pending':
+        sql.execute('reset role')
+        sql.execute('update public.listings set moderation_status=%s where id=%s', [status, listing])
+    login(sql, OTHER)
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        sql.execute('select public.integration_reserve(%s)', [listing])
 
 
 def test_banned_seller_cannot_be_bought_and_banned_buyer_cannot_spend(merged_sql):

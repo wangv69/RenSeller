@@ -251,3 +251,15 @@ Both fixtures now explicitly disable Unix sockets and use loopback TCP; startup
 failures also print the disposable server log. This leaves hosted connections
 and production database code unchanged. The regression exercises actual server
 configuration rather than mocking subprocess arguments.
+
+### Purchasing-team ownership check
+
+See the main-integration document for the refreshed branch audit and compatibility
+check against `feat/purchasing` at `5d1d0a8`. The duplicate purchase RPC override was
+removed. A version-collision regression and three privileged-reservation
+regressions failed before the respective fixes. The team's original purchasing
+migration is unchanged; the guard also works with its pending physical/demo SQL.
+Frontend behavior and its validated 272 tests are unchanged by this cleanup.
+
+After the purchasing cleanup, all 302 backend tests passed on Windows and in Docker,
+with 100% statement/branch coverage.

@@ -46,7 +46,7 @@ For a fresh schema, apply migrations in filename order. The new
 `202611170003_marketplace_accounts.sql` supplies profiles and private favorites
 that main referenced without creating them. The reports and agent migrations
 follow the purchasing migration. Finally,
-`202611290001_purchase_moderation.sql` protects purchase RPCs against unapproved
+`202611290002_purchase_moderation.sql` adds a reservation guard against unapproved
 listings and inactive buyers/sellers, grants participant history reads, removes
 direct history writes and dangerous default table privileges, and refreshes the
 PostgREST schema cache.
@@ -120,3 +120,35 @@ socket directory. Fixtures now use only loopback TCP and print startup diagnosti
 The empty Unix socket setting is documented in the
 [PostgreSQL connection settings](https://www.postgresql.org/docs/18/runtime-config-connection.html#GUC-UNIX-SOCKET-DIRECTORIES).
 No application database connection or hosted setting was changed.
+
+## Purchasing ownership audit
+
+Purchasing was already supplied by the other team in PR #42 and merged into main.
+The latest `feat/purchasing` commit `5d1d0a8` adds the admin payment toggle and
+physical pickup but is not on main. It was inspected after refreshing the remote;
+that unmerged feature was not copied into this PR. The new frontend modules
+extract main's existing purchase behavior to meet the repository structure rules.
+They do not implement a separate payment system.
+
+The integration initially redefined `start_purchase`; that duplicate was removed.
+The moderation migration now installs only a listing-reservation guard and table
+permission repairs. The team's purchase RPC signatures, wallet logic, messages
+and transaction handling stay theirs. Main's
+`202611180001_fake_wallet_transactions.sql` is byte-for-byte unchanged.
+
+The team's pending migration already owns version `202611290001`; ours now uses
+`202611290002`. A regression first reproduced that collision. Three additional
+SQL cases then reproduced reservations of pending/rejected/removed listings
+through a separate privileged RPC, before adding the shared reservation guard.
+The version check also permits the team's actual migration when it is merged.
+
+An additional disposable local database check applied the team's exact
+`202611290001_fake_money_setting.sql` from `5d1d0a8`, replacing the RPCs after our
+guard was installed. Physical purchase/receipt left wallets unchanged; physical
+cancellation restored availability without a refund; demo purchase/receipt still
+debited and credited wallets; unreviewed reservations remained blocked. This
+checked SQL compatibility, not the unmerged settings UI. The team migration was
+used as test input only and is not added to our production migrations.
+
+After the purchasing cleanup, all 302 backend tests passed on Windows and in Docker,
+with 100% statement/branch coverage.
