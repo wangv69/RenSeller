@@ -1,5 +1,5 @@
 import FeedbackNotice from './components/FeedbackNotice'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import Messages from './Messages'
 import './App.css'
@@ -44,21 +44,6 @@ function App() {
       setPurchaseListing((current) => (current?.id === id ? null : current))
     },
   })
-  const handleSessionChange = useCallback((nextSession: Session | null) => {
-    setSession(nextSession)
-    if (!nextSession) {
-      setPurchaseListing(null)
-      setSelectedListing(null)
-      setShowMessages(false)
-      setShowSellForm(false)
-      setMessageRecipientId(null)
-    }
-    if (nextSession?.user.app_metadata?.group !== 'admin') {
-      setShowModeration(false)
-      setShowUsers(false)
-      setShowReports(false)
-    }
-  }, [])
   const [currentPage, setCurrentPage] = useState<'home' | 'profile'>(
     window.location.hash === '#profile' ? 'profile' : 'home',
   )
@@ -77,6 +62,32 @@ function App() {
     if (page === 'home') setSearch('')
   }, [])
 
+  const hadSession = useRef(false)
+  const handleSessionChange = useCallback(
+    (nextSession: Session | null) => {
+      setSession(nextSession)
+      // Auth reports "no session" while it is still loading, so only react to a real sign-out.
+      const signedOut = !nextSession && hadSession.current
+      hadSession.current = nextSession !== null
+      if (!nextSession) {
+        setPurchaseListing(null)
+        setSelectedListing(null)
+        setShowMessages(false)
+        setShowSellForm(false)
+        setMessageRecipientId(null)
+      }
+      if (signedOut) {
+        showMainPage('home')
+        window.location.hash = 'top'
+      }
+      if (nextSession?.user.app_metadata?.group !== 'admin') {
+        setShowModeration(false)
+        setShowUsers(false)
+        setShowReports(false)
+      }
+    },
+    [showMainPage],
+  )
   useEffect(() => {
     function handleHashChange() {
       const hash = window.location.hash

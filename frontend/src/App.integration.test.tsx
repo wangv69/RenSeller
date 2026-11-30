@@ -202,3 +202,27 @@ it('keeps moderation unavailable to regular accounts throughout navigation', asy
   await waitFor(() => expect(screen.getByText('Account group: User')).toBeInTheDocument())
   expect(screen.queryByRole('button', { name: 'Moderate listings' })).not.toBeInTheDocument()
 })
+
+it('returns to the home page when signing out from the profile page', async () => {
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(await screen.findByRole('menuitem', { name: 'View profile' }))
+  await screen.findByRole('heading', { name: 'Profile' })
+  await user.click(screen.getByRole('menuitem', { name: 'Sign out' }))
+  expect(await screen.findByRole('heading', { name: 'Freshly listed' })).toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: 'Profile' })).not.toBeInTheDocument()
+  expect(window.location.hash).toBe('#top')
+  expect(screen.getByRole('button', { name: 'Sign in' })).toBeInTheDocument()
+})
+
+it.each(['Manage users', 'Moderate listings', 'Review user reports'])(
+  'returns to the home page when signing out from %s',
+  async (view) => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(await screen.findByRole('button', { name: view }))
+    await user.click(screen.getByRole('menuitem', { name: 'Sign out' }))
+    expect(await screen.findByRole('heading', { name: 'Freshly listed' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: view })).not.toBeInTheDocument()
+  },
+)

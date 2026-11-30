@@ -71,10 +71,11 @@ const { client, queries } = vi.hoisted(() => ({
 }))
 const bucket = { upload: vi.fn(), remove: vi.fn(), getPublicUrl: vi.fn() }
 vi.mock('./lib/supabase', () => ({ supabase: client }))
+const auth = vi.hoisted(() => ({ signedIn: true }))
 vi.mock('./Auth', () => ({
   default: function TestAuth({ onSessionChange }: { onSessionChange: (value: unknown) => void }) {
     useEffect(() => {
-      onSessionChange(session)
+      onSessionChange(auth.signedIn ? session : null)
     }, [onSessionChange])
     return <button onClick={() => onSessionChange(null)}>Test sign out</button>
   },
@@ -120,6 +121,7 @@ const members = [
 ]
 beforeEach(() => {
   vi.resetAllMocks()
+  auth.signedIn = true
   client.from.mockImplementation((table: string) =>
     [
       'listing_favorites',
@@ -790,4 +792,44 @@ it('offers the schedule upload on the home page and reads a schedule with the si
   )
   fireEvent.click(screen.getByRole('button', { name: 'Save courses' }))
   expect(screen.getByRole('status')).toHaveTextContent('MATH-1010')
+})
+
+const onHomePage = () => screen.getByRole('heading', { name: /Find your next/ })
+it('returns to the home page when a student signs out from their profile', async () => {
+  window.location.hash = '#profile'
+  render(<App />)
+  await screen.findByRole('heading', { name: 'Profile' })
+  fireEvent.click(screen.getByRole('button', { name: 'Test sign out' }))
+  expect(await screen.findByRole('heading', { name: /Find your next/ })).toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: 'Profile' })).not.toBeInTheDocument()
+  expect(window.location.hash).toBe('#top')
+})
+it('returns to the home page when a student signs out from a seller profile', async () => {
+  await start()
+  fireEvent.click(screen.getAllByRole('button', { name: /Listed by Calculus Seller/ }).at(-1)!)
+  expect((await screen.findAllByRole('heading', { name: 'Calculus Seller' })).length).toBeGreaterThan(0)
+  fireEvent.click(screen.getByRole('button', { name: 'Test sign out' }))
+  expect(await screen.findByRole('heading', { name: /Find your next/ })).toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: 'Calculus Seller' })).not.toBeInTheDocument()
+})
+it('clears the search when a student signs out', async () => {
+  await start()
+  fireEvent.change(screen.getByLabelText('Search listings'), { target: { value: 'calculus' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Test sign out' }))
+  expect(screen.getByLabelText('Search listings')).toHaveValue('')
+})
+it('stays on the profile page when no one was signed in to begin with', async () => {
+  auth.signedIn = false
+  window.location.hash = '#profile'
+  render(<App />)
+  await screen.findByRole('heading', { name: 'Profile' })
+  expect(window.location.hash).toBe('#profile')
+  expect(screen.queryByRole('heading', { name: /Find your next/ })).not.toBeInTheDocument()
+})
+it('does not send a student home just because a signed-in session is refreshed', async () => {
+  window.location.hash = '#profile'
+  render(<App />)
+  await screen.findByRole('heading', { name: 'Profile' })
+  expect(window.location.hash).toBe('#profile')
+  expect(() => onHomePage()).toThrow()
 })
