@@ -1,4 +1,15 @@
 services:
+  moderation-worker:
+    profiles: ["moderation"]
+    build: ./backend
+    command: ["python", "moderation_worker.py"]
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: ${MODERATION_DATABASE_URL:-}
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      MODERATION_MODEL: ${MODERATION_MODEL:-google/gemini-2.5-flash-lite}
+
   frontend:
     build:
       context: ./frontend
@@ -23,7 +34,7 @@ services:
       PGDATABASE: ${POSTGRES_DB:-renseller}
       PGUSER: ${POSTGRES_USER:-renseller}
       PGPASSWORD: ${POSTGRES_PASSWORD:-renseller_local}
-      # Needed for sign-in checks and Smart search; set them in a root .env file.
+      # Needed for sign-in checks and Smart search; pass --env-file .env.local from the repository root.
       SUPABASE_URL: ${SUPABASE_URL:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-opus-5-5}

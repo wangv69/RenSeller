@@ -6,12 +6,7 @@ export const SCHEDULE_FILE_TYPES = ['application/pdf', 'image/png', 'image/jpeg'
 export const MAX_SCHEDULE_BYTES = 5 * 1024 * 1024
 
 const UNAVAILABLE = 'Reading your schedule is unavailable right now. You can add your courses by hand.'
-const CODE = /^([A-Za-z]{3,4})[\s_-]*(\d{4})$/
-
-export function normalizeCourseCode(raw: string): string | null {
-  const match = CODE.exec(raw.trim())
-  return match ? `${match[1].toUpperCase()}-${match[2]}` : null
-}
+export { normalizeCourseCode } from './courseCode'
 
 function isCourseList(value: unknown): value is { courses: ScheduleCourse[] } {
   const courses = (value as { courses?: unknown } | null)?.courses

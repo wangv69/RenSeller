@@ -13,6 +13,9 @@ scope and semester goals, and the [architecture overview](docs/ARCHITECTURE.md)
 for the current and planned system design. Track implementation status in the
 [feature checklist](docs/feature_checklist.md).
 
+See [user groups](docs/USER_GROUPS.md) for regular-user/admin membership and
+administrator-managed assignment.
+
 ## Run with Docker
 
 Install Docker with the Compose plugin and make sure `docker info` and
@@ -225,8 +228,14 @@ Display names come from signup metadata and are not identity verification.
 
 Messages loads this directory each time it opens, excluding the current account.
 Loading failures and an empty directory never fall back to sample sellers.
-The marketplace listings are still samples and have no real seller IDs, so their
-message buttons are disabled. The Messages navigation opens the actual directory.
+The inbox lists existing conversations, ordered by the latest message. To start
+a new DM, search for a registered student by name under **New message**, then
+select a result. Selecting a student opens the composer; it does not send a
+message. Drafts stay separate for each student. Incoming conversations appear
+automatically while Messages is open.
+Listings include their seller IDs. When a listing is opened while signed in,
+**Message seller** opens that seller's conversation directly. Listings whose
+directory record is missing display `RPI student` as a fallback.
 For saved conversations, also apply
 `supabase/migrations/202610160002_direct_messages.sql` once, after the directory
 migration. It adds the messages table, participant-only read access, sender and

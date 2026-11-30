@@ -1,633 +1,793 @@
+﻿import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useEffect } from 'react'
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import App from './App'
+import { query, session } from './test/client'
 
-const { client, listingsQuery, membersQuery, favoritesQuery, walletQuery, purchaseQuery, transactionQuery, ratingQuery, bucket, favoriteDeleteChain } = vi.hoisted(() => {
-  const listingsQuery = { insert: vi.fn(), select: vi.fn(), order: vi.fn(), single: vi.fn(), delete: vi.fn(), eq: vi.fn(), then: vi.fn() }
-  const favoritesQuery = { select: vi.fn(), eq: vi.fn(), insert: vi.fn(), delete: vi.fn(), maybeSingle: vi.fn() }
-  const membersQuery = { select: vi.fn(), in: vi.fn() }
-  const bucket = { upload: vi.fn(), remove: vi.fn(), getPublicUrl: vi.fn() }
-  const favoriteDeleteChain = { eq: vi.fn() }
-  const walletQuery = { select: vi.fn(), eq: vi.fn(), maybeSingle: vi.fn() }
-  const purchaseQuery = { select: vi.fn(), eq: vi.fn() }
-  const transactionQuery = { select: vi.fn(), eq: vi.fn(), then: vi.fn() }
-  const ratingQuery = { select: vi.fn(), then: vi.fn() }
-  favoriteDeleteChain.eq.mockReturnValue({ eq: vi.fn().mockResolvedValue({ error: null }) })
-  const client = { auth: { getUser: vi.fn() }, from: vi.fn(), storage: { from: vi.fn() }, channel: vi.fn(), removeChannel: vi.fn(), rpc: vi.fn() }
-  return { client, listingsQuery, membersQuery, favoritesQuery, walletQuery, purchaseQuery, transactionQuery, ratingQuery, bucket, favoriteDeleteChain }
+it('allows only admins to review reports and closes report review on sign-out', async () => {
+  session.user.app_metadata = { group: 'admin' }
+  client.rpc.mockReturnValue(query({ data: [], error: null }))
+  await start()
+  fireEvent.click(screen.getByRole('button', { name: 'Review user reports' }))
+  expect(await screen.findByRole('heading', { name: 'User reports' })).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Test sign out' }))
+  expect(screen.queryByRole('heading', { name: 'User reports' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Review user reports' })).not.toBeInTheDocument()
 })
-const changeHandlers: Record<string, (payload: unknown) => void> = {}
-const changeChannel = { on: vi.fn(), subscribe: vi.fn() }
-vi.mock('./lib/supabase', () => ({ supabase: client }))
-vi.mock('./Auth', () => ({
-  default: function TestAuth({ onProfileOpen, onSessionChange }: { onProfileOpen: () => void; onSessionChange: (session: unknown) => void }) {
-    useEffect(() => onSessionChange({ access_token: 'test-token', user: { id: 'user-1', email: 'test@rpi.edu', user_metadata: { full_name: 'Test Student' } } }), [onSessionChange])
-    return <button type="button" onClick={onProfileOpen}>Account</button>
+
+it('hides report review from regular accounts', async () => {
+  await start()
+  expect(screen.queryByRole('button', { name: 'Review user reports' })).not.toBeInTheDocument()
+})
+
+it('lets a signed-in buyer report a seller from listing details', async () => {
+  client.rpc.mockReturnValue(query({ data: 1, error: null }))
+  await start()
+  fireEvent.click(screen.getByText('Calculus book'))
+  fireEvent.click(screen.getByRole('button', { name: 'Report user' }))
+  fireEvent.change(screen.getByLabelText('Reason for report'), { target: { value: 'Harassment' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Submit report' }))
+  expect(await screen.findByText(/Report submitted for admin review/)).toBeInTheDocument()
+  expect(client.rpc).toHaveBeenCalledWith('report_user', {
+    target_user_id: 'seller-1',
+    reason: 'Harassment',
+  })
+})
+
+it('cancels an in-flight report when the session ends', async () => {
+  const request = query(null)
+  request.abortSignal.mockReturnValue(new Promise(() => {}))
+  client.rpc.mockReturnValue(request)
+  await start()
+  fireEvent.click(screen.getByText('Calculus book'))
+  fireEvent.click(screen.getByRole('button', { name: 'Report user' }))
+  fireEvent.change(screen.getByLabelText('Reason for report'), { target: { value: 'Harassment' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Submit report' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Test sign out' }))
+  expect(request.abortSignal.mock.calls[0][0].aborted).toBe(true)
+})
+
+it('allows only admins to open user management and closes it on sign-out', async () => {
+  session.user.app_metadata = { group: 'admin' }
+  client.rpc.mockReturnValue(query({ data: [], error: null }))
+  await start()
+  fireEvent.click(screen.getByRole('button', { name: 'Manage users' }))
+  expect(await screen.findByRole('heading', { name: 'Manage users' })).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Test sign out' }))
+  expect(screen.queryByRole('heading', { name: 'Manage users' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Manage users' })).not.toBeInTheDocument()
+})
+
+const { client, queries } = vi.hoisted(() => ({
+  queries: vi.fn(),
+  client: {
+    channel: vi.fn(),
+    removeChannel: vi.fn(),
+    from: vi.fn(),
+    rpc: vi.fn(),
+    auth: { getUser: vi.fn() },
+    storage: { from: vi.fn() },
   },
 }))
-vi.mock('./Messages', () => ({ default: () => null }))
-
+const bucket = { upload: vi.fn(), remove: vi.fn(), getPublicUrl: vi.fn() }
+vi.mock('./lib/supabase', () => ({ supabase: client }))
+vi.mock('./Auth', () => ({
+  default: function TestAuth({ onSessionChange }: { onSessionChange: (value: unknown) => void }) {
+    useEffect(() => {
+      onSessionChange(session)
+    }, [onSessionChange])
+    return <button onClick={() => onSessionChange(null)}>Test sign out</button>
+  },
+}))
+vi.mock('./Messages', () => ({
+  default: ({
+    isOpen,
+    onClose,
+    initialMemberId,
+  }: {
+    isOpen: boolean
+    onClose: () => void
+    initialMemberId?: string
+  }) =>
+    isOpen ? (
+      <>
+        <span>Contacting {initialMemberId}</span>
+        <button onClick={onClose}>Test close messages</button>
+      </>
+    ) : null,
+}))
+const rows = [
+  {
+    id: 1,
+    name: 'Calculus book',
+    price: 12,
+    category: 'Textbooks',
+    condition: 'New',
+    seller_id: 'seller-1',
+  },
+  {
+    id: 2,
+    name: 'Desk lamp',
+    price: 5.5,
+    category: 'Electronics',
+    condition: null,
+    seller_id: 'seller-2',
+  },
+]
+const members = [
+  { id: 'seller-1', full_name: 'Calculus Seller' },
+  { id: 'seller-2', full_name: 'Lamp Seller' },
+]
 beforeEach(() => {
   vi.resetAllMocks()
-  client.auth.getUser.mockResolvedValue({ data: { user: { id: 'user-1', user_metadata: {} } }, error: null })
-  client.rpc.mockResolvedValue({ data: { transaction_id: 4, balance: 488, seller_id: 'user-2' }, error: null })
-  listingsQuery.select.mockReturnValue(listingsQuery)
-  listingsQuery.order.mockResolvedValue({
-    data: [
-      { id: 1, name: 'Calculus book', price: 12, category: ['Textbooks'], condition: 'New', seller_id: 'user-1', image_path: null, profiles: null },
-      { id: 2, name: 'Desk lamp', price: 5, category: ['Furniture'], condition: 'Fair', seller_id: 'user-2', image_path: null, profiles: { display_name: 'Other student' } },
-    ],
-    error: null,
-  })
-  membersQuery.select.mockReturnValue(membersQuery)
-  membersQuery.in.mockResolvedValue({ data: [], error: null })
-  favoritesQuery.select.mockReturnValue(favoritesQuery)
-  favoritesQuery.eq.mockImplementation((field: string) => Promise.resolve(field === 'listing_id'
-    ? { data: [], error: null }
-    : { data: [{ id: 9, title: 'Calculus book', seller_name: 'Alex Student', amount: 35, purchased_at: '2026-11-01T12:00:00Z', status: 'Completed' }], error: null }))
-  favoritesQuery.maybeSingle.mockResolvedValue({ data: { balance: 500 }, error: null })
-  favoritesQuery.insert.mockResolvedValue({ error: null })
-  walletQuery.select.mockReturnValue(walletQuery)
-  walletQuery.eq.mockReturnValue(walletQuery)
-  walletQuery.maybeSingle.mockResolvedValue({ data: { balance: 500 }, error: null })
-  purchaseQuery.select.mockReturnValue(purchaseQuery)
-  purchaseQuery.eq.mockResolvedValue({ data: [], error: null })
-  transactionQuery.select.mockReturnValue(transactionQuery)
-  transactionQuery.eq.mockReturnValue(transactionQuery)
-  transactionQuery.then.mockImplementation((resolve) => Promise.resolve({ data: [], error: null }).then(resolve))
-  ratingQuery.select.mockReturnValue(ratingQuery)
-  ratingQuery.then.mockImplementation((resolve) => Promise.resolve({ data: [], error: null }).then(resolve))
-  favoriteDeleteChain.eq.mockReset()
-  favoriteDeleteChain.eq.mockReturnValue({ eq: vi.fn().mockResolvedValue({ error: null }) })
-  favoritesQuery.delete.mockReturnValue(favoriteDeleteChain)
-  listingsQuery.delete.mockReturnValue(listingsQuery)
-  listingsQuery.eq.mockImplementation(() => listingsQuery)
-  listingsQuery.then.mockImplementation((resolve) => Promise.resolve({ data: [{ id: 1 }], error: null }).then(resolve))
-  listingsQuery.insert.mockReturnValue(listingsQuery)
-  listingsQuery.single.mockResolvedValue({ data: { id: 3, name: 'New book', price: 15, category: ['Textbooks'], condition: 'Good condition', seller_id: 'user-1', image_path: null }, error: null })
-  client.from.mockImplementation((table: string) => {
-    if (table === 'listings') return listingsQuery
-    if (table === 'messaging_members') return membersQuery
-    if (table === 'fake_wallets') return walletQuery
-    if (table === 'purchases') return purchaseQuery
-    if (table === 'marketplace_transactions') return transactionQuery
-    if (table === 'seller_ratings') return ratingQuery
-    return favoritesQuery
-  })
+  client.from.mockImplementation((table: string) =>
+    [
+      'listing_favorites',
+      'purchases',
+      'fake_wallets',
+      'marketplace_transactions',
+      'seller_ratings',
+    ].includes(table)
+      ? query({ data: [], error: null })
+      : queries(table),
+  )
+  const channel = { on: vi.fn().mockReturnThis(), subscribe: vi.fn().mockReturnThis() }
+  client.channel.mockReturnValue(channel)
+  session.user.app_metadata = {}
+  queries.mockImplementation((table: string) =>
+    query({
+      data: table === 'messaging_members' ? members : table === 'listings' ? rows : [],
+      error: null,
+    }),
+  )
+  client.auth.getUser.mockResolvedValue({ data: { user: { id: 'self' } } })
   client.storage.from.mockReturnValue(bucket)
-  changeChannel.on.mockImplementation((_type: string, filter: { event: string }, callback: (payload: unknown) => void) => { changeHandlers[filter.event] = callback; return changeChannel })
-  changeChannel.subscribe.mockReturnValue(changeChannel)
-  client.channel.mockReturnValue(changeChannel)
   bucket.upload.mockResolvedValue({ error: null })
   bucket.remove.mockResolvedValue({ error: null })
-  bucket.getPublicUrl.mockImplementation((path: string) => ({ data: { publicUrl: `https://cdn.test/${path}` } }))
-  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn().mockReturnValue('blob:preview'), revokeObjectURL: vi.fn() }))
+  bucket.getPublicUrl.mockImplementation((path: string) => ({
+    data: { publicUrl: `https://cdn.test/${path}` },
+  }))
+  vi.stubGlobal(
+    'URL',
+    Object.assign(URL, {
+      createObjectURL: vi.fn().mockReturnValue('blob:preview'),
+      revokeObjectURL: vi.fn(),
+    }),
+  )
+})
+it('shows each listing username instead of the generic student label', async () => {
+  await start()
+  expect(screen.getByText('Listed by Calculus Seller')).toBeInTheDocument()
+  fireEvent.click(screen.getByText('Calculus book'))
+  expect(
+    within(screen.getByRole('dialog')).getByText(/Listed by Calculus Seller/),
+  ).toBeInTheDocument()
 })
 
+it('keeps known seller names when another legacy listing has no seller', async () => {
+  const directory = query({ data: members, error: null })
+  directory.in.mockImplementation((_field: string, ids: unknown[]) =>
+    query({
+      data: ids.includes(null) ? null : members,
+      error: ids.includes(null) ? { message: 'Invalid seller ID' } : null,
+    }),
+  )
+  queries.mockImplementation((table: string) =>
+    table === 'messaging_members'
+      ? directory
+      : query({ data: [{ ...rows[0], seller_id: null }, rows[1]], error: null }),
+  )
+  await start()
+  expect(screen.getByText('Listed by Lamp Seller')).toBeInTheDocument()
+  expect(screen.getByText('Listed by RPI student')).toBeInTheDocument()
+})
+
+it('removes a deleted owner listing from the marketplace and saved listings', async () => {
+  queries.mockImplementation((table: string) =>
+    query({
+      data: table === 'messaging_members' ? members : [{ ...rows[0], seller_id: 'self' }, rows[1]],
+      error: null,
+    }),
+  )
+  await start()
+  fireEvent.click(screen.getAllByRole('button', { name: 'Save listing' })[0])
+  fireEvent.click(screen.getByText('Calculus book'))
+  const deletion = query({ data: [{ id: 1, image_path: null }], error: null })
+  queries.mockReturnValue({ delete: vi.fn().mockReturnValue(deletion) })
+  fireEvent.click(screen.getByRole('button', { name: 'Delete listing' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Yes, delete it' }))
+  expect(await screen.findByRole('status')).toHaveTextContent('Listing deleted.')
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(screen.queryByText('Calculus book')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Remove from favorites' })).not.toBeInTheDocument()
+  expect(screen.getByText('Desk lamp')).toBeInTheDocument()
+})
 afterEach(() => vi.unstubAllGlobals())
-
-it('filters listings by category and condition', async () => {
+async function start() {
   render(<App />)
   await screen.findByText('Calculus book')
-  fireEvent.click(screen.getByRole('button', { name: 'Furniture' }))
-  expect(screen.queryByText('Calculus book')).not.toBeInTheDocument()
-  expect(screen.getByText('Desk lamp')).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
-  fireEvent.change(screen.getByLabelText('Condition'), { target: { value: 'New' } })
+}
+async function sell(price = '15') {
+  await start()
+  fireEvent.click(screen.getByRole('button', { name: /Sell an item/ }))
+  fireEvent.change(screen.getByLabelText('Item title'), { target: { value: ' New book ' } })
+  fireEvent.change(screen.getByLabelText('Price'), { target: { value: price } })
+}
+it('renders prices, conditions, sellers and filters by category and search', async () => {
+  await start()
+  expect(screen.getByText('$5.50')).toBeInTheDocument()
+  expect(screen.getByText('$12')).toBeInTheDocument()
+  expect(screen.getByText('Good condition')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Textbooks' }))
   expect(screen.queryByText('Desk lamp')).not.toBeInTheDocument()
-})
-
-it('restores saved listings after loading', async () => {
-  favoritesQuery.eq.mockResolvedValue({ data: [{ listing_id: 1 }], error: null })
-  render(<App />)
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Remove from favorites' })).toBeInTheDocument())
-})
-
-it('shows the fake wallet balance on the home page', async () => {
-  walletQuery.maybeSingle.mockResolvedValue({ data: { balance: 488 }, error: null })
-  render(<App />)
-  expect(await screen.findByText('$488')).toBeInTheDocument()
-  expect(screen.queryByText(/fake money/i)).not.toBeInTheDocument()
-})
-
-it('searches listings and clears the search', async () => {
-  render(<App />)
-  await screen.findByText('Calculus book')
-  fireEvent.change(screen.getByLabelText('Search listings'), { target: { value: 'lamp' } })
-  expect(screen.getByText('Desk lamp')).toBeInTheDocument()
-  expect(screen.queryByText('Calculus book')).not.toBeInTheDocument()
+  fireEvent.change(screen.getByLabelText('Search listings'), { target: { value: 'MISSING' } })
+  expect(screen.getByText('No listings found')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Clear search' }))
   expect(screen.getByText('Calculus book')).toBeInTheDocument()
 })
 
-it('toggles favorites and shows listing details', async () => {
-  render(<App />)
-  await screen.findByText('Calculus book')
-  fireEvent.click(screen.getAllByRole('button', { name: 'Save listing' })[0])
-  expect(favoritesQuery.insert).toHaveBeenCalledWith({ user_id: 'user-1', listing_id: 1 })
+it('selects multiple marketplace categories, toggles one off, and resets all', async () => {
+  await start()
+  const textbooks = screen.getByRole('button', { name: 'Textbooks' })
+  const electronics = screen.getByRole('button', { name: 'Electronics' })
+  fireEvent.click(textbooks)
+  fireEvent.click(electronics)
+  expect(textbooks).toHaveAttribute('aria-pressed', 'true')
+  expect(electronics).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.getByText('Calculus book')).toBeInTheDocument()
+  expect(screen.getByText('Desk lamp')).toBeInTheDocument()
+  fireEvent.click(textbooks)
+  expect(textbooks).toHaveAttribute('aria-pressed', 'false')
+  expect(screen.queryByText('Calculus book')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'All listings' }))
+  expect(screen.getByText('Calculus book')).toBeInTheDocument()
+  expect(electronics).toHaveAttribute('aria-pressed', 'false')
+})
+
+it.each([
+  ['native array', ['Textbooks', 'Furniture']],
+  ['legacy array literal', '{Textbooks,Furniture}'],
+  ['legacy JSON array', '["Textbooks","Furniture"]'],
+])('displays and searches all categories from a %s listing', async (_format, category) => {
+  queries.mockImplementation((table: string) =>
+    query({
+      data: table === 'messaging_members' ? members : [{ ...rows[0], category }],
+      error: null,
+    }),
+  )
+  await start()
+  expect(screen.getByText(/RPI campus.*Textbooks, Furniture/)).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Furniture' }))
+  expect(screen.getByText('Calculus book')).toBeInTheDocument()
+  fireEvent.change(screen.getByLabelText('Search listings'), { target: { value: 'furniture' } })
+  expect(screen.getByText('Calculus book')).toBeInTheDocument()
   fireEvent.click(screen.getByText('Calculus book'))
-  expect(screen.getByRole('dialog')).toBeInTheDocument()
+  expect(within(screen.getByRole('dialog')).getByText('Textbooks, Furniture')).toBeInTheDocument()
+})
+
+it('requires a selling category and submits multiple selections in canonical order for approval', async () => {
+  await sell()
+  const dialog = within(screen.getByRole('dialog'))
+  fireEvent.click(dialog.getByRole('button', { name: 'Textbooks' }))
+  fireEvent.click(dialog.getByRole('button', { name: 'Post listing' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('at least one category')
+  expect(client.auth.getUser).not.toHaveBeenCalled()
+  fireEvent.click(dialog.getByRole('button', { name: 'Furniture' }))
+  fireEvent.click(dialog.getByRole('button', { name: 'Electronics' }))
+  const insert = query({ data: { ...rows[0], id: 3 }, error: null })
+  queries.mockReturnValue(insert)
+  fireEvent.click(dialog.getByRole('button', { name: 'Post listing' }))
+  expect(await screen.findByRole('status')).toHaveTextContent('submitted for review')
+  expect(insert.insert).toHaveBeenCalledWith(
+    expect.objectContaining({ category: ['Electronics', 'Furniture'] }),
+  )
+  expect(screen.queryByText('New book')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: /Sell an item/ }))
+  expect(
+    within(screen.getByRole('dialog')).getByRole('button', { name: 'Textbooks' }),
+  ).toHaveAttribute('aria-pressed', 'true')
+  expect(
+    within(screen.getByRole('dialog')).getByRole('button', { name: 'Furniture' }),
+  ).toHaveAttribute('aria-pressed', 'false')
+  expect(screen.getByLabelText('Condition')).toHaveValue('Good condition')
+})
+it('toggles favorites without opening details and supports keyboard details', async () => {
+  await start()
+  fireEvent.click(screen.getAllByRole('button', { name: 'Save listing' })[0])
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Remove from favorites' }))
+  fireEvent.keyDown(screen.getByText('Calculus book').closest('article')!, { key: 'Enter' })
+  expect(screen.getByRole('dialog')).toHaveAccessibleName('Calculus book')
+  expect(
+    within(screen.getByRole('dialog')).getByRole('button', { name: /Message seller/ }),
+  ).toBeEnabled()
   fireEvent.click(screen.getByRole('button', { name: 'Close listing details' }))
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })
-
-it('validates and creates a listing', async () => {
+it('opens a direct message conversation with the listing seller', async () => {
+  await start()
+  fireEvent.click(screen.getByText('Calculus book'))
+  fireEvent.click(
+    within(screen.getByRole('dialog')).getByRole('button', { name: /Message seller/ }),
+  )
+  expect(await screen.findByText('Contacting seller-1')).toBeInTheDocument()
+})
+it('shows listing service errors', async () => {
+  queries.mockReturnValue(query({ data: null, error: { message: 'Listing service offline' } }))
   render(<App />)
-  await screen.findByText('Calculus book')
-  fireEvent.click(screen.getByRole('button', { name: /Sell an item/ }))
+  expect(await screen.findByText('Listing service offline')).toBeInTheDocument()
+})
+
+it.each(['denied', 'rejected'])(
+  'shows other sellers listings when seller names are %s',
+  async (failure) => {
+    const directory = query({ data: null, error: { message: 'Directory access denied' } })
+    if (failure === 'rejected') directory.in.mockRejectedValueOnce(new Error('Directory offline'))
+    queries.mockImplementation((table: string) =>
+      table === 'listings' ? query({ data: rows, error: null }) : directory,
+    )
+    await start()
+    expect(screen.getByText('Desk lamp')).toBeInTheDocument()
+    expect(screen.getAllByText('Listed by RPI student')).toHaveLength(2)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  },
+)
+it.each(['-1', 'abc', '', '   ', 'Infinity'])('rejects invalid price %s', async (price) => {
+  await sell(price)
   fireEvent.click(screen.getByRole('button', { name: 'Post listing' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('valid price')
-  fireEvent.change(screen.getByLabelText('Item title'), { target: { value: 'New book' } })
-  fireEvent.change(screen.getByLabelText('Price'), { target: { value: '15' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Post listing' }))
-  expect(await screen.findByText('New book')).toBeInTheDocument()
-  expect(listingsQuery.insert).toHaveBeenCalledWith(expect.objectContaining({ name: 'New book', price: 15 }))
+  expect(client.auth.getUser).not.toHaveBeenCalled()
 })
-
-it('shows a seller profile and returns to listings', async () => {
-  render(<App />)
-  const links = await screen.findAllByRole('button', { name: /Listed by Other student/ })
-  fireEvent.click(links[links.length - 1])
-  expect((await screen.findAllByRole('heading', { name: 'Other student' })).length).toBeGreaterThan(0)
-  fireEvent.click(screen.getByRole('button', { name: '← Back to listings' }))
-  expect(await screen.findByText('Calculus book')).toBeInTheDocument()
+it('opens messages for a session and closes them on sign out', async () => {
+  await start()
+  fireEvent.click(screen.getByRole('button', { name: 'Messages' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Test close messages' }))
+  expect(screen.queryByText('Test close messages')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Messages' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Test sign out' }))
+  expect(screen.queryByText('Test close messages')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Messages' })).not.toBeInTheDocument()
 })
-
-it('deletes an owned listing from the profile', async () => {
-  vi.stubGlobal('confirm', vi.fn().mockReturnValue(true))
-  render(<App />)
-  await screen.findByText('Calculus book')
-  fireEvent.click(screen.getByRole('button', { name: 'Account' }))
-  await screen.findByRole('heading', { name: 'Profile' })
-  fireEvent.click(screen.getByRole('button', { name: 'Purchase & listing history' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
-  await waitFor(() => expect(listingsQuery.delete).toHaveBeenCalled())
-})
-
-it('toggles category filters and requires at least one selling category', async () => {
-  render(<App />)
-  await screen.findByText('Calculus book')
-  fireEvent.click(screen.getByRole('button', { name: 'Textbooks' }))
-  expect(screen.getByText('Calculus book')).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'All listings' }))
-  fireEvent.click(screen.getByRole('button', { name: /Sell an item/ }))
-  fireEvent.change(screen.getByLabelText('Item title'), { target: { value: 'New book' } })
-  fireEvent.change(screen.getByLabelText('Price'), { target: { value: '15' } })
+it('changes categories and condition and cancels the selling form', async () => {
+  await sell()
   const dialog = within(screen.getByRole('dialog'))
-  fireEvent.click(dialog.getByRole('button', { name: /Textbooks/ }))
-  fireEvent.click(dialog.getByRole('button', { name: 'Post listing' }))
-  expect(await screen.findByRole('alert')).toHaveTextContent('at least one category')
-})
-
-it('uploads a listing image and creates the listing', async () => {
-  render(<App />)
-  await screen.findByText('Calculus book')
-  fireEvent.click(screen.getByRole('button', { name: /Sell an item/ }))
-  fireEvent.change(screen.getByLabelText('Item title'), { target: { value: 'Lamp bundle' } })
-  fireEvent.change(screen.getByLabelText('Price'), { target: { value: '20' } })
-  fireEvent.change(screen.getByLabelText('Photo'), { target: { files: [new File(['x'], 'lamp.png', { type: 'image/png' })] } })
-  listingsQuery.single.mockResolvedValue({ data: { id: 4, name: 'Lamp bundle', price: 20, category: ['Textbooks'], condition: 'Good condition', seller_id: 'user-1', image_path: 'user-1/lamp.png' }, error: null })
-  fireEvent.click(screen.getByRole('button', { name: 'Post listing' }))
-  expect(await screen.findByText('Lamp bundle')).toBeInTheDocument()
-  expect(bucket.upload).toHaveBeenCalled()
-})
-
-it('shows listing insert and upload failures', async () => {
-  bucket.upload.mockResolvedValue({ error: { message: 'Upload failed' } })
-  render(<App />)
-  await screen.findByText('Calculus book')
-  fireEvent.click(screen.getByRole('button', { name: /Sell an item/ }))
-  fireEvent.change(screen.getByLabelText('Item title'), { target: { value: 'Lamp' } })
-  fireEvent.change(screen.getByLabelText('Price'), { target: { value: '10' } })
-  fireEvent.change(screen.getByLabelText('Photo'), { target: { files: [new File(['x'], 'lamp.png', { type: 'image/png' })] } })
-  fireEvent.click(screen.getByRole('button', { name: 'Post listing' }))
-  expect(await screen.findByRole('alert')).toHaveTextContent('Upload failed')
-})
-
-it('allows cancellation before deleting an owned listing', async () => {
-  render(<App />)
-  await screen.findByText('Calculus book')
-  fireEvent.click(screen.getByText('Calculus book'))
-  fireEvent.click(screen.getByRole('button', { name: 'Delete listing' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Keep listing' }))
-  expect(screen.queryByRole('button', { name: 'Yes, delete it' })).not.toBeInTheDocument()
-})
-
-it('loads purchase history into the profile', async () => {
-  render(<App />)
-  await screen.findByText('Calculus book')
-  fireEvent.click(screen.getByRole('button', { name: 'Account' }))
-  await screen.findByRole('heading', { name: 'Profile' })
-  fireEvent.click(screen.getByRole('button', { name: 'Purchase & listing history' }))
-  expect((await screen.findAllByText('Calculus book')).length).toBeGreaterThan(0)
-})
-
-it('rejects invalid images and oversized listing images', async () => {
-  render(<App />)
-  await screen.findByText('Calculus book')
-  fireEvent.click(screen.getByRole('button', { name: /Sell an item/ }))
-  const image = screen.getByLabelText('Photo')
-  fireEvent.change(image, { target: { files: [new File(['x'], 'note.txt', { type: 'text/plain' })] } })
-  expect(await screen.findByRole('alert')).toHaveTextContent('JPEG, PNG, or WebP')
-  const big = new File(['x'], 'big.png', { type: 'image/png' })
-  Object.defineProperty(big, 'size', { value: 6 * 1024 * 1024 })
-  fireEvent.change(image, { target: { files: [big] } })
-  expect(await screen.findByRole('alert')).toHaveTextContent('under 5 MB')
-})
-
-it('removes a saved favorite and reports favorite failures', async () => {
-  favoritesQuery.eq.mockResolvedValue({ data: [{ listing_id: 1 }], error: null })
-  render(<App />)
-  await screen.findByRole('button', { name: 'Remove from favorites' })
-  fireEvent.click(screen.getByRole('button', { name: 'Remove from favorites' }))
-  favoritesQuery.insert.mockResolvedValue({ error: { message: 'Save failed' } })
-  const saveButtons = screen.getAllByRole('button', { name: 'Save listing' })
-  fireEvent.click(saveButtons[saveButtons.length - 1])
-  expect(await screen.findByText('Save failed')).toBeInTheDocument()
-})
-
-it('reports listing insert failures and preserves the form', async () => {
-  listingsQuery.single.mockResolvedValue({ data: null, error: { message: 'Insert failed' } })
-  render(<App />)
-  await screen.findByText('Calculus book')
-  fireEvent.click(screen.getByRole('button', { name: /Sell an item/ }))
-  fireEvent.change(screen.getByLabelText('Item title'), { target: { value: 'New lamp' } })
-  fireEvent.change(screen.getByLabelText('Price'), { target: { value: '20' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Post listing' }))
-  expect(await screen.findByRole('alert')).toHaveTextContent('Insert failed')
-  expect(screen.getByLabelText('Item title')).toHaveValue('New lamp')
-})
-
-it('confirms deletion from the listing modal', async () => {
-  listingsQuery.then.mockImplementation((resolve) => Promise.resolve({ data: [], error: null }).then(resolve))
-  render(<App />)
-  await screen.findByText('Calculus book')
-  fireEvent.click(screen.getByText('Calculus book'))
-  fireEvent.click(screen.getByRole('button', { name: 'Delete listing' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Yes, delete it' }))
-  expect(screen.getByRole('dialog')).toBeInTheDocument()
-})
-
-it('opens transaction confirmation and confirms buying an item', async () => {
-  await start()
-  fireEvent.click(screen.getByText('Desk lamp'))
-  fireEvent.click(screen.getByRole('button', { name: 'Buy item' }))
-  expect(await screen.findByRole('heading', { name: 'Confirm purchase' })).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm purchase' }))
-  await waitFor(() => expect(client.rpc).toHaveBeenCalledWith('start_purchase', { p_listing_id: 2 }))
-  expect(await screen.findByText(/Purchase started/)).toBeInTheDocument()
-})
-
-async function start() { render(<App />); await screen.findByText('Calculus book') }
-it('shows a listing posted by someone else without a page refresh', async () => {
-  await start()
-  listingsQuery.order.mockResolvedValue({ data: [
-    { id: 3, name: 'Fresh lamp', price: 8, category: ['Furniture'], condition: 'New', seller_id: 'user-2', image_path: null, profiles: null },
-    { id: 1, name: 'Calculus book', price: 12, category: ['Textbooks'], condition: 'New', seller_id: 'user-1', image_path: null, profiles: null },
-  ], error: null })
-  expect(screen.queryByText('Fresh lamp')).not.toBeInTheDocument()
-  act(() => { changeHandlers.INSERT({ new: { id: 3 } }) })
-  expect(await screen.findByText('Fresh lamp')).toBeInTheDocument()
-})
-it('removes a listing deleted by someone else and closes its open details', async () => {
-  await start()
-  fireEvent.keyDown(screen.getByText('Calculus book').closest('article')!, { key: 'Enter' })
-  expect(screen.getByRole('dialog')).toHaveAccessibleName('Calculus book')
-  act(() => { changeHandlers.DELETE({ old: { id: 1 } }) })
-  expect(screen.queryByText('Calculus book')).not.toBeInTheDocument()
+  fireEvent.click(dialog.getByRole('button', { name: 'Furniture' }))
+  fireEvent.click(dialog.getByRole('button', { name: 'Textbooks' }))
+  fireEvent.change(screen.getByLabelText('Condition'), { target: { value: 'Fair' } })
+  expect(dialog.getByRole('button', { name: 'Furniture' })).toHaveAttribute('aria-pressed', 'true')
+  expect(dialog.getByRole('button', { name: 'Textbooks' })).toHaveAttribute('aria-pressed', 'false')
+  expect(screen.getByLabelText('Condition')).toHaveValue('Fair')
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+})
+it('requires authentication before creating a listing', async () => {
+  await sell()
+  client.auth.getUser.mockResolvedValue({ data: { user: null } })
+  fireEvent.click(screen.getByRole('button', { name: 'Post listing' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('sign in')
+})
+it('submits a listing for approval without publishing it immediately', async () => {
+  await sell()
+  const insert = query({ data: { ...rows[0], id: 3, name: 'New book', price: 15 }, error: null })
+  queries.mockReturnValue(insert)
+  fireEvent.click(screen.getByRole('button', { name: 'Post listing' }))
+  expect(await screen.findByRole('status')).toHaveTextContent('submitted for review')
+  expect(screen.queryByText('New book')).not.toBeInTheDocument()
+  expect(insert.insert).toHaveBeenCalledWith({
+    name: 'New book',
+    price: 15,
+    category: ['Textbooks'],
+    condition: 'Good condition',
+    seller_id: 'self',
+    image_path: null,
+    course_code: null,
+  })
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+})
+it('preserves the listing form after a failed insert', async () => {
+  await sell()
+  queries.mockReturnValue(query({ data: null, error: { message: 'Insert denied' } }))
+  fireEvent.click(screen.getByRole('button', { name: 'Post listing' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Insert denied')
+  expect(screen.getByLabelText('Item title')).toHaveValue(' New book ')
+})
+
+const photo = () => new File(['x'], 'lamp.png', { type: 'image/png' })
+function choosePhoto(file = photo()) {
+  fireEvent.change(screen.getByLabelText('Photo'), { target: { files: [file] } })
+}
+it('shows a listing photo from storage and a placeholder when there is none', async () => {
+  queries.mockImplementation((table: string) =>
+    query({
+      data:
+        table === 'messaging_members'
+          ? members
+          : [{ ...rows[0], image_path: 'seller/book.png' }, rows[1]],
+      error: null,
+    }),
+  )
+  await start()
+  expect(screen.getByAltText('Calculus book')).toHaveAttribute(
+    'src',
+    'https://cdn.test/seller/book.png',
+  )
+  expect(screen.getByAltText('Desk lamp')).toHaveAttribute(
+    'src',
+    expect.stringContaining('placehold.co'),
+  )
+})
+it('uploads the chosen photo and saves its path with the listing', async () => {
+  await sell()
+  choosePhoto()
+  const insert = query({
+    data: { ...rows[0], id: 3, name: 'New book', price: 15, image_path: 'self/uploaded.png' },
+    error: null,
+  })
+  queries.mockReturnValue(insert)
+  fireEvent.click(screen.getByRole('button', { name: 'Post listing' }))
+  expect(await screen.findByRole('status')).toHaveTextContent('submitted for review')
+  const [path, file, options] = bucket.upload.mock.calls[0]
+  expect(path).toMatch(/^self\/.+\.png$/)
+  expect(file).toBeInstanceOf(File)
+  expect(options).toEqual({ contentType: 'image/png', upsert: false })
+  expect(insert.insert).toHaveBeenCalledWith(expect.objectContaining({ image_path: path }))
+  expect(screen.queryByAltText('New book')).not.toBeInTheDocument()
+  expect(bucket.remove).not.toHaveBeenCalled()
+})
+it('rejects an unsupported photo before anything is uploaded', async () => {
+  await sell()
+  choosePhoto(new File(['x'], 'a.gif', { type: 'image/gif' }))
+  expect(screen.getByRole('alert')).toHaveTextContent('JPEG, PNG, or WebP')
+  fireEvent.click(screen.getByRole('button', { name: 'Post listing' }))
+  await waitFor(() => expect(screen.getByText('Calculus book')).toBeInTheDocument())
+  expect(bucket.upload).not.toHaveBeenCalled()
+})
+it('keeps the form and skips the insert when the upload fails', async () => {
+  await sell()
+  choosePhoto()
+  bucket.upload.mockResolvedValue({ error: { message: 'Upload denied' } })
+  const insert = query({ data: null, error: null })
+  queries.mockReturnValue(insert)
+  fireEvent.click(screen.getByRole('button', { name: 'Post listing' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Upload denied')
+  expect(insert.insert).not.toHaveBeenCalled()
+  expect(screen.getByLabelText('Item title')).toHaveValue(' New book ')
+  expect(screen.getByRole('button', { name: 'Post listing' })).toBeEnabled()
+})
+it('removes the uploaded photo when the listing insert fails', async () => {
+  await sell()
+  choosePhoto()
+  queries.mockReturnValue(query({ data: null, error: { message: 'Insert denied' } }))
+  fireEvent.click(screen.getByRole('button', { name: 'Post listing' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Insert denied')
+  expect(bucket.remove).toHaveBeenCalledWith([bucket.upload.mock.calls[0][0]])
+})
+it('clears the chosen photo after posting', async () => {
+  await sell()
+  choosePhoto()
+  queries.mockReturnValue(query({ data: { ...rows[0], id: 3, name: 'New book' }, error: null }))
+  fireEvent.click(screen.getByRole('button', { name: 'Post listing' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  fireEvent.click(screen.getByRole('button', { name: /Sell an item/ }))
+  expect(screen.queryByAltText('Selected photo preview')).not.toBeInTheDocument()
+})
+
+it('requests only approved listings for the public marketplace', async () => {
+  const listings = query({ data: rows, error: null })
+  queries.mockImplementation((table: string) =>
+    table === 'listings' ? listings : query({ data: members, error: null }),
+  )
+  await start()
+  expect(listings.eq).toHaveBeenCalledWith('moderation_status', 'approved')
+})
+
+it('hides admin moderation from regular users', async () => {
+  await start()
+  expect(screen.queryByRole('button', { name: 'Moderate listings' })).not.toBeInTheDocument()
+})
+
+it('lets admins open moderation and closes it on sign-out', async () => {
+  session.user.app_metadata = { group: 'admin' }
+  await start()
+  fireEvent.click(screen.getByRole('button', { name: 'Moderate listings' }))
+  expect(await screen.findByRole('heading', { name: 'Listing moderation' })).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('link', { name: 'RenSeller home' }))
+  expect(await screen.findByRole('heading', { name: 'Freshly listed' })).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Moderate listings' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Test sign out' }))
+  expect(screen.queryByRole('heading', { name: 'Listing moderation' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Moderate listings' })).not.toBeInTheDocument()
+})
+
+it('removes a moderated listing from the marketplace after confirmation', async () => {
+  session.user.app_metadata = { group: 'admin' }
+  queries.mockImplementation((table: string) =>
+    query({
+      data:
+        table === 'messaging_members'
+          ? members
+          : rows.map((row) => ({ ...row, moderation_status: 'approved' })),
+      error: null,
+    }),
+  )
+  await start()
+  fireEvent.click(screen.getAllByRole('button', { name: 'Save listing' })[0])
+  fireEvent.click(screen.getByRole('button', { name: 'Moderate listings' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Review Calculus book' }))
+  fireEvent.change(screen.getByLabelText('Moderation reason'), {
+    target: { value: 'Prohibited item' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+  client.rpc.mockImplementation(() => {
+    queries.mockImplementation((table: string) =>
+      query({ data: table === 'messaging_members' ? members : [rows[1]], error: null }),
+    )
+    return query({ data: null, error: null })
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm remove' }))
+  await screen.findByText(/Listing updated/)
+  fireEvent.click(screen.getByRole('link', { name: 'RenSeller home' }))
+  expect(await screen.findByText('Desk lamp')).toBeInTheDocument()
+  expect(screen.queryByText('Calculus book')).not.toBeInTheDocument()
+})
+
+it('view all listings clears both search and category filters', async () => {
+  await start()
+  fireEvent.click(screen.getByRole('button', { name: 'Textbooks' }))
+  fireEvent.change(screen.getByLabelText('Search listings'), { target: { value: 'missing' } })
+  fireEvent.click(screen.getByRole('button', { name: 'View all listings' }))
+  expect(screen.getByLabelText('Search listings')).toHaveValue('')
+  expect(screen.getByText('Calculus book')).toBeInTheDocument()
   expect(screen.getByText('Desk lamp')).toBeInTheDocument()
 })
-it('keeps open details when a different listing is deleted', async () => {
-  await start()
-  fireEvent.keyDown(screen.getByText('Calculus book').closest('article')!, { key: 'Enter' })
-  act(() => { changeHandlers.DELETE({ old: { id: 2 } }) })
-  expect(screen.getByRole('dialog')).toHaveAccessibleName('Calculus book')
-})
-it('stops listening for listing changes when unmounted', async () => {
+
+it('keeps an unfinished listing when cancelled and releases replaced photo previews', async () => {
+  vi.mocked(URL.createObjectURL)
+    .mockReturnValueOnce('blob:preview')
+    .mockReturnValueOnce('blob:replacement')
   const { unmount } = render(<App />)
   await screen.findByText('Calculus book')
+  fireEvent.click(screen.getByRole('button', { name: /Sell an item/ }))
+  fireEvent.change(screen.getByLabelText('Item title'), { target: { value: 'Draft book' } })
+  choosePhoto()
+  expect(screen.getByAltText('Preview')).toHaveAttribute('src', 'blob:preview')
+  choosePhoto(new File(['another'], 'book.webp', { type: 'image/webp' }))
+  expect(URL.revokeObjectURL).toHaveBeenCalledTimes(1)
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  fireEvent.click(screen.getByRole('button', { name: /Sell an item/ }))
+  expect(screen.getByLabelText('Item title')).toHaveValue('Draft book')
   unmount()
-  expect(client.removeChannel).toHaveBeenCalledWith(changeChannel)
+  expect(URL.revokeObjectURL).toHaveBeenCalledTimes(2)
 })
 
-const smartFilters = (overrides = {}) => ({ keywords: 'lamp', categories: ['Furniture'], condition: 'Fair', max_price: 10, ...overrides })
-function stubSmartSearch(body: unknown, status = 200) {
-  const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(body), { status }))
-  vi.stubGlobal('fetch', fetchMock)
-  return fetchMock
-}
-async function smartSearch(text = 'cheap lamp for my dorm') {
-  fireEvent.change(screen.getByLabelText('Search listings'), { target: { value: text } })
-  fireEvent.click(screen.getByRole('button', { name: 'Smart search' }))
-}
-it('applies smart search filters to the listings', async () => {
-  const fetchMock = stubSmartSearch(smartFilters())
+it('closes details on the backdrop and preserves the dialog when its content is clicked', async () => {
   await start()
-  await smartSearch()
-  expect(await screen.findByText('Under $10')).toBeInTheDocument()
-  expect(fetchMock).toHaveBeenCalledWith('/api/search/interpret', expect.objectContaining({ headers: expect.objectContaining({ Authorization: 'Bearer test-token' }) }))
-  expect(screen.getByLabelText('Search listings')).toHaveValue('lamp')
-  expect(screen.getByRole('button', { name: 'Furniture' })).toHaveAttribute('aria-pressed', 'true')
-  expect(screen.queryByText('Calculus book')).not.toBeInTheDocument()
-  expect(screen.getByText('Desk lamp')).toBeInTheDocument()
+  fireEvent.click(screen.getByText('Calculus book'))
+  fireEvent.mouseDown(screen.getByRole('dialog'))
+  expect(screen.getByRole('dialog')).toBeInTheDocument()
+  fireEvent.mouseDown(screen.getByRole('dialog').parentElement!)
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })
-it('hides listings above the smart price limit and keeps ones at it', async () => {
-  stubSmartSearch(smartFilters({ keywords: '', categories: [], condition: null, max_price: 5 }))
-  await start()
-  await smartSearch()
-  await screen.findByText('Under $5')
-  expect(screen.getByText('Desk lamp')).toBeInTheDocument()
-  expect(screen.queryByText('Calculus book')).not.toBeInTheDocument()
+
+it.each(['authentication', 'upload', 'insert'])(
+  'recovers the listing form after a rejected %s request',
+  async (stage) => {
+    await sell()
+    if (stage === 'authentication')
+      client.auth.getUser.mockRejectedValueOnce(new Error('Connection lost'))
+    if (stage === 'upload') {
+      choosePhoto()
+      bucket.upload.mockRejectedValueOnce(new Error('Connection lost'))
+    }
+    if (stage === 'insert') {
+      const insert = query({ data: null, error: null })
+      insert.single.mockRejectedValueOnce(new Error('Connection lost'))
+      queries.mockReturnValue(insert)
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Post listing' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Unable to post listing')
+    expect(screen.getByRole('button', { name: 'Post listing' })).toBeEnabled()
+    expect(screen.getByLabelText('Item title')).toHaveValue(' New book ')
+  },
+)
+
+it('keeps a pending listing locked until authentication and posting finish', async () => {
+  await sell()
+  let finish!: (result: unknown) => void
+  client.auth.getUser.mockReturnValueOnce(
+    new Promise((resolve) => {
+      finish = resolve
+    }),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Post listing' }))
+  expect(screen.getByRole('button', { name: 'Posting…' })).toBeDisabled()
+  expect(screen.getByLabelText('Item title')).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Close' })).toBeDisabled()
+  fireEvent.mouseDown(screen.getByRole('dialog').parentElement!)
+  expect(screen.getByRole('dialog')).toBeInTheDocument()
+  await act(async () => finish({ data: { user: { id: 'self' } } }))
+  expect(await screen.findByRole('status')).toHaveTextContent('submitted for review')
+  expect(client.auth.getUser).toHaveBeenCalledTimes(1)
 })
-it('shows the empty state when nothing is under the price limit', async () => {
-  stubSmartSearch(smartFilters({ keywords: '', categories: [], condition: null, max_price: 1 }))
-  await start()
-  await smartSearch()
-  expect(await screen.findByText('No listings found')).toBeInTheDocument()
+
+it('reports a rejected marketplace request and lets the visitor retry', async () => {
+  const failed = query({ data: null, error: null })
+  failed.order.mockRejectedValueOnce(new Error('Connection lost'))
+  queries.mockReturnValueOnce(failed)
+  render(<App />)
+  expect(await screen.findByRole('alert')).toHaveTextContent('Unable to load listings')
+  fireEvent.click(screen.getByRole('button', { name: 'Retry listings' }))
+  expect(await screen.findByText('Calculus book')).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
-it('clears the smart price limit and resets earlier filters on a new smart search', async () => {
-  stubSmartSearch(smartFilters({ keywords: '', categories: [], condition: null, max_price: 1 }))
+
+it('does not fetch seller details after the marketplace unmounts', async () => {
+  let finish!: (result: unknown) => void
+  const request = query({ data: null, error: null })
+  request.order.mockReturnValueOnce(
+    new Promise((resolve) => {
+      finish = resolve
+    }),
+  )
+  queries.mockReturnValueOnce(request)
+  const { unmount } = render(<App />)
+  unmount()
+  await act(async () => finish({ data: rows, error: null }))
+  expect(client.from).not.toHaveBeenCalledWith('messaging_members')
+})
+
+it('opens filters, filters by condition, sorts by price, and resets the filters', async () => {
   await start()
-  await smartSearch()
-  fireEvent.click(await screen.findByRole('button', { name: 'Clear price limit' }))
-  expect(screen.queryByText('Under $1')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
+  expect(screen.getByRole('button', { name: 'Filter' })).toHaveAttribute('aria-expanded', 'true')
+  fireEvent.change(screen.getByLabelText('Item condition'), { target: { value: 'New' } })
   expect(screen.getByText('Calculus book')).toBeInTheDocument()
-  stubSmartSearch(smartFilters({ categories: ['Textbooks'], condition: null, max_price: null, keywords: '' }))
-  await smartSearch('textbooks')
-  await waitFor(() => expect(screen.queryByText('Desk lamp')).not.toBeInTheDocument())
-  expect(screen.queryByText(/^Under/)).not.toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Furniture' })).toHaveAttribute('aria-pressed', 'false')
-})
-it('keeps the current filters when smart search fails', async () => {
-  stubSmartSearch({}, 503)
-  await start()
-  await smartSearch()
-  expect(await screen.findByRole('alert')).toHaveTextContent('unavailable')
-  expect(screen.getByLabelText('Search listings')).toHaveValue('cheap lamp for my dorm')
-  expect(screen.getByRole('button', { name: 'Furniture' })).toHaveAttribute('aria-pressed', 'false')
-  expect(screen.queryByText(/^Under/)).not.toBeInTheDocument()
-})
-it('shows a Buy item button on another student\'s listing details', async () => {
-  await start()
-  fireEvent.keyDown(screen.getByText('Desk lamp').closest('article')!, { key: 'Enter' })
-  const dialog = within(screen.getByRole('dialog'))
-  expect(dialog.getByRole('button', { name: /Buy item/ })).toBeEnabled()
-  expect(dialog.getByRole('button', { name: /Message seller/ })).toBeInTheDocument()
-})
-it('does not offer Buy item on your own listing', async () => {
-  await start()
-  fireEvent.keyDown(screen.getByText('Calculus book').closest('article')!, { key: 'Enter' })
-  const dialog = within(screen.getByRole('dialog'))
-  expect(dialog.queryByRole('button', { name: /Buy item/ })).not.toBeInTheDocument()
-  expect(dialog.getByRole('button', { name: 'Delete listing' })).toBeInTheDocument()
+  expect(screen.queryByText('Desk lamp')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'View all listings' }))
+  fireEvent.change(screen.getByLabelText('Sort listings'), { target: { value: 'price-asc' } })
+  expect(
+    screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
+  ).toEqual(['Desk lamp', 'Calculus book'])
+  fireEvent.change(screen.getByLabelText('Sort listings'), { target: { value: 'price-desc' } })
+  expect(
+    screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
+  ).toEqual(['Calculus book', 'Desk lamp'])
+  fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
+  expect(screen.queryByLabelText('Sort listings')).not.toBeInTheDocument()
 })
 
-it('does not allow deleting an owned reserved listing', async () => {
-  const reservedListing = {
-    id: 1,
-    name: 'Calculus book',
-    price: 12,
-    category: ['Textbooks'],
-    condition: 'New',
-    seller_id: 'user-1',
-    image_path: null,
-    status: 'reserved',
-    profiles: null,
-  }
-  listingsQuery.order.mockResolvedValue({ data: [reservedListing], error: null })
-  vi.stubGlobal('confirm', vi.fn())
-  render(<App />)
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Account' })).toBeInTheDocument())
-  fireEvent.click(screen.getByRole('button', { name: 'Account' }))
-  await screen.findByRole('heading', { name: 'Profile' })
-  fireEvent.click(screen.getByRole('button', { name: 'Purchase & listing history' }))
-  expect(screen.getByText('Reserved')).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
+it('closes the selling form when the session ends', async () => {
+  await sell()
+  fireEvent.click(screen.getByRole('button', { name: 'Test sign out' }))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /Sell an item/ })).not.toBeInTheDocument()
 })
 
-it('confirms receipt and opens the rating interface', async () => {
-  transactionQuery.then.mockImplementation((resolve) => Promise.resolve({
-    data: [{ id: 7, listing_id: 2, seller_id: 'user-2', amount: 12, status: 'pending_receipt' }],
-    error: null,
-  }).then(resolve))
-  client.rpc.mockResolvedValue({ data: { status: 'completed', seller_id: 'user-2' }, error: null })
-  await start()
-  fireEvent.click(screen.getByRole('button', { name: 'Account' }))
-  await screen.findByRole('heading', { name: 'Profile' })
-  fireEvent.click(screen.getByRole('button', { name: 'Purchase & listing history' }))
-  fireEvent.click(await screen.findByRole('button', { name: 'Confirm received' }))
-  expect(await screen.findByRole('heading', { name: /Rate Other student/ })).toBeInTheDocument()
-  const ratingButtons = screen.getAllByRole('button', { name: 'Rate seller 5 stars' })
-  fireEvent.click(ratingButtons[ratingButtons.length - 1])
-  expect(client.rpc).toHaveBeenCalledWith('confirm_receipt', { p_transaction_id: 7 })
-  expect(client.rpc).toHaveBeenCalledWith('rate_seller', { p_transaction_id: 7, p_seller_id: 'user-2', p_rating: 5 })
-})
-
-it('cancels a pending purchase and refunds the wallet', async () => {
-  transactionQuery.then.mockImplementation((resolve) => Promise.resolve({
-    data: [{ id: 8, listing_id: 2, seller_id: 'user-2', amount: 12, status: 'pending_receipt' }],
-    error: null,
-  }).then(resolve))
-  client.rpc.mockResolvedValue({ data: { status: 'cancelled', refund: 12 }, error: null })
-  await start()
-  fireEvent.click(screen.getByRole('button', { name: 'Account' }))
-  await screen.findByRole('heading', { name: 'Profile' })
-  fireEvent.click(screen.getByRole('button', { name: 'Purchase & listing history' }))
-  fireEvent.click(await screen.findByRole('button', { name: 'Cancel purchase' }))
-  expect(await screen.findByRole('status')).toHaveTextContent('Purchase canceled')
-  expect(client.rpc).toHaveBeenCalledWith('cancel_purchase', { p_transaction_id: 8 })
-})
-
-function sellerLine(title: string) {
-  return within(screen.getByText(title).closest('article')!).getByText(/Listed by/)
-}
-it('prefers the seller\'s profile display name over the directory name', async () => {
-  membersQuery.in.mockResolvedValue({ data: [{ id: 'user-2', full_name: 'Priya Shah' }], error: null })
-  await start()
-  expect(sellerLine('Desk lamp')).toHaveTextContent('Listed by Other student')
-  expect(within(screen.getByText('Desk lamp').closest('article')!).getByText('O')).toBeInTheDocument()
-  expect(screen.queryByText(/Priya Shah/)).not.toBeInTheDocument()
-})
-it('uses the student directory name when the seller has no display name', async () => {
-  listingsQuery.order.mockResolvedValue({ data: [
-    { id: 2, name: 'Desk lamp', price: 5, category: ['Furniture'], condition: 'Fair', seller_id: 'user-2', image_path: null, profiles: { display_name: '   ' } },
-  ], error: null })
-  membersQuery.in.mockResolvedValue({ data: [{ id: 'user-2', full_name: 'Priya Shah' }], error: null })
-  render(<App />)
-  await screen.findByText('Desk lamp')
-  expect(membersQuery.select).toHaveBeenCalledWith('id, full_name')
-  expect(sellerLine('Desk lamp')).toHaveTextContent('Listed by Priya Shah')
-})
-it('asks the directory once for each distinct seller', async () => {
-  listingsQuery.order.mockResolvedValue({ data: [
-    { id: 1, name: 'Calculus book', price: 12, category: ['Textbooks'], condition: 'New', seller_id: 'user-1', image_path: null, profiles: null },
-    { id: 2, name: 'Desk lamp', price: 5, category: ['Furniture'], condition: 'Fair', seller_id: 'user-2', image_path: null, profiles: null },
-    { id: 3, name: 'Mini fridge', price: 40, category: ['Furniture'], condition: 'Good condition', seller_id: 'user-2', image_path: null, profiles: null },
-  ], error: null })
-  await start()
-  expect(membersQuery.in).toHaveBeenCalledTimes(1)
-  expect(membersQuery.in).toHaveBeenCalledWith('id', ['user-1', 'user-2'])
-})
-it("falls back to the listing's profile name, then to RPI student, when the directory has no entry", async () => {
-  listingsQuery.order.mockResolvedValue({ data: [
-    { id: 2, name: 'Desk lamp', price: 5, category: ['Furniture'], condition: 'Fair', seller_id: 'user-2', image_path: null, profiles: { display_name: 'Other student' } },
-    { id: 3, name: 'Mini fridge', price: 40, category: ['Furniture'], condition: 'Good condition', seller_id: 'user-3', image_path: null, profiles: null },
-  ], error: null })
-  render(<App />)
-  await screen.findByText('Desk lamp')
-  expect(sellerLine('Desk lamp')).toHaveTextContent('Listed by Other student')
-  expect(sellerLine('Mini fridge')).toHaveTextContent('Listed by RPI student')
-})
-it('still shows the listings with fallback names when the directory lookup fails', async () => {
-  membersQuery.in.mockResolvedValue({ data: null, error: { message: 'Directory offline' } })
-  await start()
-  expect(sellerLine('Desk lamp')).toHaveTextContent('Listed by Other student')
-  expect(screen.queryByText('Directory offline')).not.toBeInTheDocument()
-})
-it("shows the seller's display name in the listing details", async () => {
-  await start()
-  fireEvent.keyDown(screen.getByText('Desk lamp').closest('article')!, { key: 'Enter' })
-  expect(within(screen.getByRole('dialog')).getByText(/Listed by Other student/)).toBeInTheDocument()
-})
-
-it('offers a single photo upload in the sell form', async () => {
-  await start()
-  fireEvent.click(screen.getByRole('button', { name: /Sell an item/ }))
-  const dialog = screen.getByRole('dialog')
-  expect(dialog.querySelectorAll('input[type="file"]')).toHaveLength(1)
-  expect(within(dialog).getByLabelText('Photo')).toBeInTheDocument()
-  expect(within(dialog).queryByLabelText('Listing image')).not.toBeInTheDocument()
-})
-it('shows a preview of the chosen photo and clears it with the form', async () => {
-  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn().mockReturnValue('blob:chosen'), revokeObjectURL: vi.fn() }))
-  await start()
-  fireEvent.click(screen.getByRole('button', { name: /Sell an item/ }))
-  fireEvent.change(screen.getByLabelText('Photo'), { target: { files: [new File(['x'], 'lamp.png', { type: 'image/png' })] } })
-  expect(screen.getByAltText('Preview')).toHaveAttribute('src', 'blob:chosen')
-})
-it('offers the beta schedule upload on the home page but not on the profile page', async () => {
-  await start()
-  expect(screen.getByRole('button', { name: 'Upload your schedule' })).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Account' }))
-  await screen.findByRole('heading', { name: 'Profile' })
-  expect(screen.queryByRole('button', { name: 'Upload your schedule' })).not.toBeInTheDocument()
-})
-it('reads a schedule from the home page using the signed-in token', async () => {
-  const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ courses: [{ code: 'MATH-1010', title: 'Calculus I' }] }), { status: 200 }))
-  vi.stubGlobal('fetch', fetchMock)
-  await start()
-  fireEvent.click(screen.getByRole('button', { name: 'Upload your schedule' }))
-  fireEvent.change(screen.getByLabelText('Schedule file'), { target: { files: [new File(['x'], 's.png', { type: 'image/png' })] } })
-  fireEvent.click(screen.getByRole('button', { name: 'Read my schedule' }))
-  expect(await screen.findByText('MATH-1010')).toBeInTheDocument()
-  expect(fetchMock).toHaveBeenCalledWith('/api/schedule/extract', expect.objectContaining({ headers: { Authorization: 'Bearer test-token' } }))
-})
-
-const textbookRows = [
-  { id: 1, name: 'Calculus book', price: 12, category: ['Textbooks'], condition: 'New', seller_id: 'user-1', image_path: null, course_code: 'MATH-1010', profiles: null },
-  { id: 2, name: 'Desk lamp', price: 5, category: ['Furniture'], condition: 'Fair', seller_id: 'user-2', image_path: null, course_code: null, profiles: null },
+const courseRows = [
+  { ...rows[0], course_code: 'MATH-1010' },
+  { ...rows[1], course_code: null },
 ]
-async function openSellForm() {
-  render(<App />)
-  await screen.findByText('Calculus book')
-  fireEvent.click(screen.getByRole('button', { name: /Sell an item/ }))
-  fireEvent.change(screen.getByLabelText('Item title'), { target: { value: 'Physics book' } })
-  fireEvent.change(screen.getByLabelText('Price'), { target: { value: '30' } })
+function listingsWith(data: unknown[]) {
+  const listings = query({ data, error: null })
+  queries.mockImplementation((table: string) =>
+    table === 'listings' ? listings : query({ data: table === 'messaging_members' ? members : [], error: null }),
+  )
+  return listings
 }
+async function sellWithInsert() {
+  await sell()
+  const insert = query({ data: { ...rows[0], id: 3 }, error: null })
+  queries.mockReturnValue(insert)
+  // Wrapped because the chain is thenable and an async function would unwrap it into plain data.
+  return { chain: insert }
+}
+
 it('offers an optional course field only while Textbooks is selected', async () => {
-  await openSellForm()
+  await sell()
   const dialog = within(screen.getByRole('dialog'))
   expect(dialog.getByLabelText(/Course/)).toBeInTheDocument()
-  fireEvent.click(dialog.getByRole('button', { name: /Textbooks/ }))
+  fireEvent.click(dialog.getByRole('button', { name: 'Textbooks' }))
   expect(dialog.queryByLabelText(/Course/)).not.toBeInTheDocument()
-  fireEvent.click(dialog.getByRole('button', { name: /^Textbooks/ }))
+  fireEvent.click(dialog.getByRole('button', { name: 'Textbooks' }))
   expect(dialog.getByLabelText(/Course/)).toBeInTheDocument()
 })
-it.each([['math 1010', 'MATH-1010'], ['csci1100', 'CSCI-1100'], ['  phys_1100 ', 'PHYS-1100']])('saves the course %j as %s', async (typed, saved) => {
-  await openSellForm()
+it.each([
+  ['math 1010', 'MATH-1010'],
+  ['csci1100', 'CSCI-1100'],
+  ['  phys_1100 ', 'PHYS-1100'],
+])('saves the course %j as %s', async (typed, saved) => {
+  const { chain } = await sellWithInsert()
   fireEvent.change(screen.getByLabelText(/Course/), { target: { value: typed } })
   fireEvent.click(screen.getByRole('button', { name: 'Post listing' }))
-  await waitFor(() => expect(listingsQuery.insert).toHaveBeenCalledWith(expect.objectContaining({ course_code: saved })))
+  await waitFor(() =>
+    expect(chain.insert).toHaveBeenCalledWith(expect.objectContaining({ course_code: saved })),
+  )
 })
 it('saves no course when the field is left blank', async () => {
-  await openSellForm()
+  const { chain } = await sellWithInsert()
   fireEvent.click(screen.getByRole('button', { name: 'Post listing' }))
-  await waitFor(() => expect(listingsQuery.insert).toHaveBeenCalledWith(expect.objectContaining({ course_code: null })))
+  await waitFor(() =>
+    expect(chain.insert).toHaveBeenCalledWith(expect.objectContaining({ course_code: null })),
+  )
 })
 it('rejects a course that is not in the form DEPT-1234 before posting', async () => {
-  await openSellForm()
+  const { chain } = await sellWithInsert()
   fireEvent.change(screen.getByLabelText(/Course/), { target: { value: 'hello' } })
   fireEvent.click(screen.getByRole('button', { name: 'Post listing' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('like MATH-1010')
-  expect(listingsQuery.insert).not.toHaveBeenCalled()
-  expect(screen.getByLabelText('Item title')).toHaveValue('Physics book')
+  expect(chain.insert).not.toHaveBeenCalled()
+  expect(client.auth.getUser).not.toHaveBeenCalled()
+  expect(screen.getByLabelText('Item title')).toHaveValue(' New book ')
 })
 it('ignores a typed course when the item is no longer a textbook', async () => {
-  await openSellForm()
+  const { chain } = await sellWithInsert()
   const dialog = within(screen.getByRole('dialog'))
   fireEvent.change(screen.getByLabelText(/Course/), { target: { value: 'math 1010' } })
   fireEvent.click(dialog.getByRole('button', { name: 'Furniture' }))
-  fireEvent.click(dialog.getByRole('button', { name: /Textbooks/ }))
+  fireEvent.click(dialog.getByRole('button', { name: 'Textbooks' }))
   fireEvent.click(screen.getByRole('button', { name: 'Post listing' }))
-  await waitFor(() => expect(listingsQuery.insert).toHaveBeenCalledWith(expect.objectContaining({ course_code: null })))
-})
-it('asks the database for each listing course', async () => {
-  render(<App />)
-  await screen.findByText('Calculus book')
-  expect(listingsQuery.select).toHaveBeenCalledWith(expect.stringContaining('course_code'))
-})
-it('shows the course on the listing card and in the details', async () => {
-  listingsQuery.order.mockResolvedValue({ data: textbookRows, error: null })
-  render(<App />)
-  await screen.findByText('Calculus book')
-  const card = within(screen.getByText('Calculus book').closest('article')!)
-  expect(card.getByText(/For MATH-1010/)).toBeInTheDocument()
-  expect(within(screen.getByText('Desk lamp').closest('article')!).queryByText(/^For /)).not.toBeInTheDocument()
-  fireEvent.keyDown(screen.getByText('Calculus book').closest('article')!, { key: 'Enter' })
-  expect(within(screen.getByRole('dialog')).getByText(/Course: MATH-1010/)).toBeInTheDocument()
-})
-it.each(['math 1010', 'math1010', 'MATH-1010', 'Math_1010'])('finds a textbook when searching for the course %j', async (typed) => {
-  listingsQuery.order.mockResolvedValue({ data: textbookRows, error: null })
-  render(<App />)
-  await screen.findByText('Calculus book')
-  fireEvent.change(screen.getByLabelText('Search listings'), { target: { value: typed } })
-  expect(screen.getByText('Calculus book')).toBeInTheDocument()
-  expect(screen.queryByText('Desk lamp')).not.toBeInTheDocument()
-})
-it('does not match a textbook for a different course', async () => {
-  listingsQuery.order.mockResolvedValue({ data: textbookRows, error: null })
-  render(<App />)
-  await screen.findByText('Calculus book')
-  fireEvent.change(screen.getByLabelText('Search listings'), { target: { value: 'csci 1100' } })
-  expect(screen.getByText('No listings found')).toBeInTheDocument()
+  await waitFor(() =>
+    expect(chain.insert).toHaveBeenCalledWith(expect.objectContaining({ course_code: null })),
+  )
 })
 it('clears the course field after a listing is posted', async () => {
-  await openSellForm()
+  await sellWithInsert()
   fireEvent.change(screen.getByLabelText(/Course/), { target: { value: 'math 1010' } })
   fireEvent.click(screen.getByRole('button', { name: 'Post listing' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   fireEvent.click(screen.getByRole('button', { name: /Sell an item/ }))
   expect(screen.getByLabelText(/Course/)).toHaveValue('')
 })
+it('asks the database for each listing course', async () => {
+  const listings = listingsWith(courseRows)
+  await start()
+  expect(listings.select).toHaveBeenCalledWith(expect.stringContaining('course_code'))
+})
+it('shows the course on the listing card and in the details', async () => {
+  listingsWith(courseRows)
+  await start()
+  const card = within(screen.getByText('Calculus book').closest('article')!)
+  expect(card.getByText(/For MATH-1010/)).toBeInTheDocument()
+  expect(
+    within(screen.getByText('Desk lamp').closest('article')!).queryByText(/^For /),
+  ).not.toBeInTheDocument()
+  fireEvent.click(screen.getByText('Calculus book'))
+  expect(within(screen.getByRole('dialog')).getByText(/Course: MATH-1010/)).toBeInTheDocument()
+})
+it.each(['math 1010', 'math1010', 'MATH-1010', 'Math_1010', 'math'])(
+  'finds a textbook when searching for the course %j',
+  async (typed) => {
+    listingsWith(courseRows)
+    await start()
+    fireEvent.change(screen.getByLabelText('Search listings'), { target: { value: typed } })
+    expect(screen.getByText('Calculus book')).toBeInTheDocument()
+    expect(screen.queryByText('Desk lamp')).not.toBeInTheDocument()
+  },
+)
+it('does not match a textbook for a different course', async () => {
+  listingsWith(courseRows)
+  await start()
+  fireEvent.change(screen.getByLabelText('Search listings'), { target: { value: 'csci 1100' } })
+  expect(screen.getByText('No listings found')).toBeInTheDocument()
+})
 
-const soldRows = [
-  { id: 1, name: 'Calculus book', price: 12, category: ['Textbooks'], condition: 'New', seller_id: 'user-1', image_path: null, status: 'active', profiles: null },
-  { id: 2, name: 'Desk lamp', price: 5, category: ['Furniture'], condition: 'Fair', seller_id: 'user-2', image_path: null, status: 'active', profiles: { display_name: 'Other student' } },
-  { id: 3, name: 'Old chair', price: 20, category: ['Furniture'], condition: 'Fair', seller_id: 'user-1', image_path: null, status: 'sold', profiles: null },
-  { id: 4, name: 'Old desk', price: 40, category: ['Furniture'], condition: 'Fair', seller_id: 'user-1', image_path: null, status: 'sold', profiles: null },
-  { id: 5, name: 'Old lamp', price: 8, category: ['Furniture'], condition: 'Fair', seller_id: 'user-2', image_path: null, status: 'sold', profiles: { display_name: 'Other student' } },
-  { id: 6, name: 'Held fan', price: 9, category: ['Furniture'], condition: 'Fair', seller_id: 'user-2', image_path: null, status: 'reserved', profiles: { display_name: 'Other student' } },
-]
-it("counts only completed sales on your profile and on a seller's profile", async () => {
-  listingsQuery.order.mockResolvedValue({ data: soldRows, error: null })
-  render(<App />)
-  const links = await screen.findAllByRole('button', { name: /Listed by Other student/ })
-  fireEvent.click(links[links.length - 1])
-  expect(await screen.findByText('1 item sold')).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: '← Back to listings' }))
-  fireEvent.click(await screen.findByRole('button', { name: 'Account' }))
-  await screen.findByRole('heading', { name: 'Profile' })
-  expect(screen.getByText('2 items sold')).toBeInTheDocument()
+it('offers the schedule upload on the home page and reads a schedule with the signed-in token', async () => {
+  const fetchMock = vi.fn().mockResolvedValue(
+    new Response(JSON.stringify({ courses: [{ code: 'MATH-1010', title: 'Calculus I' }] }), { status: 200 }),
+  )
+  vi.stubGlobal('fetch', fetchMock)
+  await start()
+  fireEvent.click(screen.getByRole('button', { name: 'Upload your schedule' }))
+  fireEvent.change(screen.getByLabelText('Schedule file'), {
+    target: { files: [new File(['x'], 's.png', { type: 'image/png' })] },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Read my schedule' }))
+  expect(await screen.findByText('MATH-1010')).toBeInTheDocument()
+  expect(fetchMock).toHaveBeenCalledWith(
+    '/api/schedule/extract',
+    expect.objectContaining({ headers: { Authorization: 'Bearer test-token' } }),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Save courses' }))
+  expect(screen.getByRole('status')).toHaveTextContent('MATH-1010')
 })
