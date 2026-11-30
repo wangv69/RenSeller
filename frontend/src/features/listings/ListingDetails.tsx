@@ -45,7 +45,7 @@ export default function ListingDetails({
           type="button"
           aria-label="Close listing details"
         >
-          Ã—
+          ×
         </button>
         <div className="listing-modal-image">
           <img src={listing.image} alt={listing.title} />
@@ -60,7 +60,7 @@ export default function ListingDetails({
             <strong>{listing.price}</strong>
           </div>
           <p className="listing-modal-meta">
-            RPI campus <span>Â·</span> Listed by {listing.seller}
+            RPI campus <span>·</span> Listed by {listing.seller}
           </p>
           <p className="modal-copy">
             A campus pickup listing in {listing.condition.toLowerCase()}. Message the seller to ask
@@ -98,7 +98,7 @@ export default function ListingDetails({
               type="button"
               onClick={() => onToggleFavorite(listing.id)}
             >
-              {saved ? 'â™¥ Saved' : 'â™¡ Save listing'}
+              {saved ? '♥ Saved' : '♡ Save listing'}
             </button>
             <button
               className="sell-button"
@@ -113,7 +113,7 @@ export default function ListingDetails({
                   : 'Sign in to contact this seller'
               }
             >
-              Message seller <span>â†’</span>
+              Message seller <span>→</span>
             </button>
           </div>
         </div>

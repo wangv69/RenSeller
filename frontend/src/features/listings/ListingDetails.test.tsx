@@ -55,6 +55,20 @@ function confirm() {
   fireEvent.click(screen.getByRole('button', { name: 'Yes, delete it' }))
 }
 
+it.each([
+  { name: 'Close listing details', text: '\u00d7' },
+  { name: /Save listing/, text: '\u2661 Save listing' },
+  { name: /Message seller/, text: 'Message seller \u2192' },
+])('renders readable listing action text: $text', ({ name, text }) => {
+  details()
+  expect(screen.getByRole('button', { name })).toHaveTextContent(text)
+})
+
+it('renders a readable campus separator', () => {
+  details()
+  expect(screen.getByText(/RPI campus/)).toHaveTextContent('RPI campus \u00b7 Listed by Student')
+})
+
 it('requires confirmation, supports cancellation, and deletes the owner row and photo', async () => {
   details()
   fireEvent.click(screen.getByRole('button', { name: 'Delete listing' }))

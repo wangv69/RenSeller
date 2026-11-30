@@ -263,3 +263,26 @@ Frontend behavior and its validated 272 tests are unchanged by this cleanup.
 
 After the purchasing cleanup, all 302 backend tests passed on Windows and in Docker,
 with 100% statement/branch coverage.
+
+## Marketplace layout regressions on November 29
+
+A screenshot exposed a bare demo-wallet amount above the hero, Smart search outside
+the header, and mojibake in the campus copy. Focused UI tests reproduced the
+misplaced control, floating balance, malformed checkmarks and listing action
+characters before their fixes. A separate regression reproduced the clear-price
+button rendering a question mark instead of a close symbol.
+
+Smart search now renders into the shared header while its filter handling remains
+in the listing feature. The homepage no longer renders the wallet amount; profile
+labels it as a demo wallet and purchase confirmation retains the existing balance.
+The header/search controls wrap for narrower screens. Purchasing RPCs and payment
+behavior were not changed.
+
+All 278 frontend tests passed on the host with coverage enabled. The browser tool
+could not verify the current Windows Edge URL and stopped computer use, so live
+visual inspection was unavailable; unit checks do not establish browser layout.
+
+The full required checks passed: 278 frontend tests on host/Docker, 302 backend
+tests on host/Docker, frontend dependency installation, lint, production builds
+and formatting. Backend coverage stays 100%; host frontend line coverage is
+97.36% and branch coverage is 88.59%. The local frontend image was rebuilt.

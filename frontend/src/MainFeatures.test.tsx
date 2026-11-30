@@ -215,6 +215,22 @@ beforeEach(() => {
 
 afterEach(() => vi.unstubAllGlobals())
 
+it('keeps smart search beside the search field', async () => {
+  render(<App />)
+  await screen.findByText('Calculus book')
+  const header = within(screen.getByRole('banner'))
+  expect(header.getByRole('button', { name: 'Smart search' })).toBeInTheDocument()
+  expect(header.getByRole('textbox', { name: 'Search listings' })).toBeInTheDocument()
+})
+
+it('renders readable campus copy', async () => {
+  render(<App />)
+  await screen.findByText('Calculus book')
+  expect(screen.getByText('\u2713 Student-first')).toBeInTheDocument()
+  expect(screen.getByText('\u2713 Local pickup')).toBeInTheDocument()
+  expect(screen.getByText('\u2713 No listing fees')).toBeInTheDocument()
+})
+
 it.each([
   ['pending', 'Pending review'],
   ['rejected', 'Rejected'],
@@ -344,11 +360,16 @@ it('restores saved listings after loading', async () => {
   )
 })
 
-it('shows the fake wallet balance on the home page', async () => {
+it('keeps the demo wallet in the profile instead of floating above the homepage', async () => {
   walletQuery.maybeSingle.mockResolvedValue({ data: { balance: 488 }, error: null })
   render(<App />)
-  expect(await screen.findByText('$488')).toBeInTheDocument()
-  expect(screen.queryByText(/fake money/i)).not.toBeInTheDocument()
+  await screen.findByText('Calculus book')
+  await act(async () => {})
+  expect(within(screen.getByRole('main')).queryByText('$488')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Account' }))
+  await screen.findByRole('heading', { name: 'Profile' })
+  expect(screen.getByText('Demo wallet balance')).toBeInTheDocument()
+  expect(screen.getByText('$488')).toBeInTheDocument()
 })
 
 it('shows a seller profile and returns to listings', async () => {
@@ -431,7 +452,9 @@ it('clears the smart price limit and resets earlier filters on a new smart searc
   stubSmartSearch(smartFilters({ keywords: '', categories: [], condition: null, max_price: 1 }))
   await start()
   await smartSearch()
-  fireEvent.click(await screen.findByRole('button', { name: 'Clear price limit' }))
+  const clearLimit = await screen.findByRole('button', { name: 'Clear price limit' })
+  expect(clearLimit).toHaveTextContent('\u00d7')
+  fireEvent.click(clearLimit)
   expect(screen.queryByText('Under $1')).not.toBeInTheDocument()
   expect(screen.getByText('Calculus book')).toBeInTheDocument()
   stubSmartSearch(

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { categories, type Listing } from './listing'
 import ListingCard from './ListingCard'
 import SmartSearchButton from './SmartSearchButton'
@@ -14,6 +15,7 @@ type MarketplaceProps = {
   onOpenListing: (listing: Listing) => void
   onToggleFavorite: (id: number) => void
   accessToken?: string | null
+  searchActionsTarget?: HTMLElement | null
   onOpenSeller?: (id: string) => void
   onRetry: () => void
 }
@@ -29,6 +31,7 @@ export default function Marketplace({
   onToggleFavorite,
   onRetry,
   accessToken,
+  searchActionsTarget,
   onOpenSeller,
 }: MarketplaceProps) {
   const [activeCategories, setActiveCategories] = useState<string[]>([])
@@ -81,16 +84,20 @@ export default function Marketplace({
   return (
     <>
       <div className="page-width">
-        <SmartSearchButton
-          query={search}
-          accessToken={accessToken ?? null}
-          onResult={applySmartFilters}
-        />
+        {searchActionsTarget &&
+          createPortal(
+            <SmartSearchButton
+              query={search}
+              accessToken={accessToken ?? null}
+              onResult={applySmartFilters}
+            />,
+            searchActionsTarget,
+          )}
         {maxPrice !== null && (
           <p>
             Under ${maxPrice}{' '}
             <button type="button" aria-label="Clear price limit" onClick={() => setMaxPrice(null)}>
-              ?
+              &times;
             </button>
           </p>
         )}
@@ -106,9 +113,9 @@ export default function Marketplace({
               Buy, sell, and trade with people around you. No shipping, no strangers, no hassle.
             </p>
             <div className="trust-row">
-              <span>âœ“ Student-first</span>
-              <span>âœ“ Local pickup</span>
-              <span>âœ“ No listing fees</span>
+              <span>✓ Student-first</span>
+              <span>✓ Local pickup</span>
+              <span>✓ No listing fees</span>
             </div>
           </div>
         </div>
@@ -193,7 +200,7 @@ export default function Marketplace({
           </div>
         )}
         {loading ? (
-          <p>Loadingâ€¦</p>
+          <p>Loading…</p>
         ) : error ? (
           <div>
             <p role="alert">{error}</p>

@@ -27,6 +27,8 @@
   display: flex;
   align-items: center;
   gap: 30px;
+  flex-wrap: wrap;
+  padding: 16px 0;
 }
 .wordmark {
   color: var(--ink);
@@ -50,8 +52,11 @@
 .account-nav {
   align-items: center;
   display: flex;
-  gap: 23px;
   margin-left: auto;
+  flex: 1 1 560px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px 16px;
 }
 .text-button,
 .view-all {
@@ -94,6 +99,22 @@
   display: flex;
   gap: 10px;
   padding-bottom: 16px;
+  align-items: flex-start;
+}
+.smart-search-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  max-width: 24rem;
+}
+.smart-search-actions .search-button {
+  order: 0;
+}
+.smart-search-actions p {
+  color: var(--rpi-red-dark);
+  font-size: 13px;
+  margin: 0;
 }
 .search-box {
   align-items: center;
@@ -667,6 +688,10 @@ h3 {
     flex: 1;
     order: 2;
   }
+  .smart-search-actions {
+    flex: 1;
+    order: 2;
+  }
   .welcome-content {
     min-height: 350px;
     padding-bottom: 45px;
@@ -719,13 +744,6 @@ h3 {
   }
 }
 
-.wallet-home-balance {
-  color: var(--rpi-red);
-  font-family: 'Roboto Condensed', sans-serif;
-  font-size: 18px;
-  font-weight: 700;
-  white-space: nowrap;
-}
 .seller-profile-link {
   background: transparent;
   border: 0;

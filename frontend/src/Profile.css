@@ -382,3 +382,9 @@
   font-weight: 700;
   margin: 8px 0 0;
 }
+.wallet-label {
+  color: var(--muted);
+  display: block;
+  font-size: 12px;
+  margin-bottom: 3px;
+}

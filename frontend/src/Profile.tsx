@@ -276,7 +276,10 @@ export default function Profile({
                   </p>
                   {group && <p>Account group: {group === 'admin' ? 'Admin' : 'User'}</p>}
                   {userId && <AccountStanding key={userId} targetId={userId} />}
-                  <p className="profile-wallet">${walletBalance.toFixed(2).replace(/\.00$/, '')}</p>
+                  <p className="profile-wallet">
+                    <span className="wallet-label">Demo wallet balance</span>
+                    <strong>${walletBalance.toFixed(2).replace(/\.00$/, '')}</strong>
+                  </p>
                 </div>
               </div>
 

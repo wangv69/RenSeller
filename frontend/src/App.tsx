@@ -22,6 +22,7 @@ function App() {
   const [showMessages, setShowMessages] = useState(false)
   const [messageRecipientId, setMessageRecipientId] = useState<string | null>(null)
   const [search, setSearch] = useState('')
+  const [searchActionsTarget, setSearchActionsTarget] = useState<HTMLDivElement | null>(null)
   const [purchaseListing, setPurchaseListing] = useState<Listing | null>(null)
   const [selectedSellerId, setSelectedSellerId] = useState<string | null>(null)
   const [showSellForm, setShowSellForm] = useState(false)
@@ -200,6 +201,7 @@ function App() {
           <button className="search-button" type="button" aria-label="Submit search">
             Search
           </button>
+          <div className="smart-search-actions" ref={setSearchActionsTarget} />
         </div>
       </header>
 
@@ -213,9 +215,6 @@ function App() {
           <p className="page-width" role="status">
             {account.notice}
           </p>
-        )}
-        {session && (
-          <p className="page-width">${account.walletBalance.toFixed(2).replace(/\.00$/, '')}</p>
         )}
         {listingNotice && (
           <p className="page-width" role="status">
@@ -300,6 +299,7 @@ function App() {
             onToggleFavorite={toggleFavorite}
             onRetry={reload}
             accessToken={session?.access_token}
+            searchActionsTarget={searchActionsTarget}
             onOpenSeller={setSelectedSellerId}
           />
         )}
