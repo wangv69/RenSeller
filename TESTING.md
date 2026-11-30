@@ -2,6 +2,45 @@
 
 Follow the red/green/refactor workflow in [AGENTS.md](AGENTS.md). Existing behavior is covered with characterization tests; the blank/non-finite listing price regression was reproduced with failing tests before fixing validation.
 
+## OpenRouter reviewer integration (November 29, 2026)
+
+The existing reviewer now calls OpenRouter Chat Completions with server-side
+`OPENROUTER_API_KEY`. `MODERATION_MODEL` defaults to
+`google/gemini-2.5-flash-lite` and can select another image/structured-output model.
+See [worker setup](docs/ASSIGNED_ISSUES_2026-11-28.md#runtime-setup) for the
+git-ignored `.env.local` file and the explicit Compose `--env-file` command.
+
+RED evidence: the OpenRouter request/default-model/photo/runner tests failed
+because production still required `GEMINI_API_KEY` and used Gemini's envelope.
+Duplicate/extra verdict fields and an oversized response were initially
+auto-approved; focused regression tests reproduced all three before adding
+local validation. An overlong model name reached the worker queue before the
+configuration guard was added. A Compose check with a synthetic key failed
+because the key was not forwarded to the worker; it now passes and checks that
+the key is absent from frontend/backend service environments.
+
+Tests cover the documented OpenRouter envelope, Bearer auth, text/photo input,
+strict JSON output, 512-token budget, configuration/defaults, confidence
+boundaries, rejected/refused/truncated responses, malformed/duplicate/extra
+fields, response-size limits, image validation, authentication/credit/rate-limit
+errors, and credential-safe failures. Real disposable PostgreSQL round trips
+exercise the actual provider parser and worker with synthetic HTTP responses:
+approval publishes, uncertainty/errors stay pending, the selected model is
+audited, and connections close. Parsing was extracted after the first green run.
+
+Host checks passed: 256 backend/database tests with 100% Python statement/branch
+coverage; 176 frontend tests, lint, build, and formatting. Both required Docker
+services also passed: 176 frontend tests/coverage/lint/build and all 256 backend
+tests with 100% Python coverage and PostgreSQL checks required. Coverage thresholds
+and unimported-module inclusion are unchanged. Frontend callback/guard gaps remain
+listed below.
+
+A single live OpenRouter smoke test used the configured key with a synthetic
+textbook listing, no photo or student identity, and no database access. It returned
+HTTP 200 and a valid `approve` verdict at confidence 0.98. This verifies the live
+connection and parsing, not moderation accuracy or live image handling. The worker
+has not been started against hosted listings; hosted deployment remains unverified.
+
 ## Assigned reporting and moderation issues (November 28, 2026)
 
 See the [issue audit and runtime setup](docs/ASSIGNED_ISSUES_2026-11-28.md) for
@@ -54,7 +93,7 @@ the final native frontend run passed after the scoped timing adjustments.
 Remaining uncovered report UI branches include unusual thrown values, missing
 configuration, duplicate invocation before rerender and late responses during
 cancellation. They remain included in coverage. Hosted migration execution,
-storage-service integration, actual Gemini decisions and real browser layout are
+storage-service integration, actual OpenRouter decisions and real browser layout are
 unverified. The optional worker service was recognized by Compose configuration;
 it was not started against a hosted database.
 

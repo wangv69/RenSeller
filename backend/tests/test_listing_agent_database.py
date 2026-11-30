@@ -1,3 +1,6 @@
+import json
+from unittest.mock import MagicMock
+
 import psycopg
 import pytest
 from psycopg.types.json import Jsonb
@@ -130,20 +133,33 @@ def test_students_cannot_reference_another_accounts_photo(sql):
         sql.execute("insert into public.listings(seller_id,name,price,category,image_path) values(%s,'Book',12,'Textbooks',%s)", [OTHER, SELLER + '/photo.png'])
 
 
-def test_real_worker_database_roundtrip_approves_and_closes_connection(database, monkeypatch):
-    monkeypatch.setenv('GEMINI_API_KEY', 'synthetic-key')
-    monkeypatch.setenv('MODERATION_MODEL', 'test-model')
+@pytest.mark.parametrize('outcome', ['approve', 'uncertain', 'provider_error'])
+def test_real_openrouter_worker_database_roundtrip_and_connection_cleanup(database, monkeypatch, outcome):
+    monkeypatch.setenv('OPENROUTER_API_KEY', 'synthetic-key')
+    monkeypatch.delenv('MODERATION_MODEL', raising=False)
     connections = []
     def connect():
         connection = psycopg.connect(**database.info.get_parameters())
         connections.append(connection)
         return connection
     monkeypatch.setattr(moderation_agent, 'get_connection', connect)
-    monkeypatch.setattr(moderation_agent, 'review_listing', lambda listing: {'decision': 'approve', 'confidence': .99, 'reason': 'Ordinary textbook'})
+    verdict = {'decision': 'approve', 'confidence': .99 if outcome == 'approve' else .5, 'reason': 'Ordinary textbook'}
+    payload = {'choices': [{'finish_reason': 'stop', 'message': {'role': 'assistant', 'content': json.dumps(verdict)}}]}
+    if outcome == 'provider_error':
+        payload = {'error': {'message': 'Provider unavailable'}}
+    response = MagicMock()
+    response.__enter__.return_value = response
+    response.read.return_value = json.dumps(payload).encode()
+    provider = MagicMock(return_value=response)
+    monkeypatch.setattr(moderation_agent, 'urlopen', provider)
     listing = database.execute("insert into public.listings(seller_id,name,price,category) values(%s,'Calculus book',12,'Textbooks') returning id", [SELLER]).fetchone()[0]
     try:
         assert moderation_agent.run_batch() >= 1
-        assert database.execute('select moderation_status from public.listings where id=%s', [listing]).fetchone() == ('approved',)
+        expected_status = 'approved' if outcome == 'approve' else 'pending'
+        expected_outcome = 'approve' if outcome == 'approve' else 'needs_review'
+        assert database.execute('select moderation_status from public.listings where id=%s', [listing]).fetchone() == (expected_status,)
+        assert database.execute('select outcome, model from public.listing_agent_reviews where listing_id=%s', [listing]).fetchone() == (expected_outcome, 'google/gemini-2.5-flash-lite')
+        assert provider.call_args.args[0].full_url == 'https://openrouter.ai/api/v1/chat/completions'
         assert all(connection.closed for connection in connections)
     finally:
         database.execute('delete from public.listing_agent_reviews where listing_id in (%s,-1)', [listing])

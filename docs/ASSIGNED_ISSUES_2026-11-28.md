@@ -7,7 +7,7 @@ Remote branches were refreshed before comparing their contents and recent histor
 | Issue | Verified prior state | Implementation here |
 | --- | --- | --- |
 | [#25 Reporting User](https://github.com/wangv69/RenSeller/issues/25) | Open; no reporting implementation on main, frontend, purchasing, or AI branches. Comment requests admin review and three strikes. | Reporting from listings and conversations; private reports; independent admin review; visible account standing; account ban after three upheld reports. The user explicitly chose account bans instead of IP blocking. |
-| [#26 Agent Moderation System](https://github.com/wangv69/RenSeller/issues/26) | Open. `feat/frontend` has human moderation, not an automated reviewer. | Trusted Gemini worker reviews text and photos, auto-approves clear results at confidence >= 0.95, and leaves all other results pending for an admin with an explanation. |
+| [#26 Agent Moderation System](https://github.com/wangv69/RenSeller/issues/26) | Open. `feat/frontend` has human moderation, not an automated reviewer. | Trusted OpenRouter worker reviews text and photos, auto-approves clear results at confidence >= 0.95, and leaves all other results pending for an admin with an explanation. |
 | [#47 Manually approving listings??](https://github.com/wangv69/RenSeller/issues/47) | Open, no description or comments. Human moderation exists only on frontend. | User clarified: automatically approve clear listings and send uncertain ones to admins. Implemented together with #26. |
 | [#23 Add user groups](https://github.com/wangv69/RenSeller/issues/23) | Closed, implemented in `be5dbd0` and extended in `d8396f5` on frontend. | Preserved. |
 | [#21 Message Seller](https://github.com/wangv69/RenSeller/issues/21) | Closed, implemented in `2f56fd5` and subsequent commits. | Preserved. |
@@ -58,22 +58,30 @@ Do not blindly apply all files from both histories as one migration chain.
    functions; browser roles, including admins, cannot run the agent functions.
    Use the hosting provider's secret manager for the login password. The worker
    switches into this limited role inside each database transaction.
-3. Configure server-side `MODERATION_DATABASE_URL`, `SUPABASE_URL`,
-   `GEMINI_API_KEY` and `MODERATION_MODEL`. Choose a supported multimodal Gemini
-   model explicitly. No API key belongs in a `VITE_*` variable or frontend build.
-4. Start `docker compose --profile moderation up -d --build moderation-worker`.
+3. Copy `.env.example` to the git-ignored `.env.local` in this worktree's root.
+   Set server-side `MODERATION_DATABASE_URL`, `SUPABASE_URL`, and
+   `OPENROUTER_API_KEY` there. The key goes only to OpenRouter's HTTPS endpoint.
+   `MODERATION_MODEL` defaults to `google/gemini-2.5-flash-lite`; override it with
+   another OpenRouter model ID that supports images and structured JSON output.
+   No API key belongs in a `VITE_*` variable or frontend build. `GEMINI_API_KEY`
+   is no longer used. A text-only model cannot review listing photos.
+4. From this worktree's root, start
+   `docker compose --env-file .env.local --profile moderation up -d --build moderation-worker`.
    The worker processes at most ten listings per pass and waits 60 seconds between
    passes. Without configuration it fails explicitly. A one-pass alternative is
    `python backend/moderate_listings.py` with `DATABASE_URL` set to the dedicated login.
-5. Stop automation with `docker compose --profile moderation stop moderation-worker`.
+5. Stop automation with `docker compose --env-file .env.local --profile moderation stop moderation-worker`.
    Listings continue to await human approval. Administrators retain approval,
    rejection and removal controls.
 
-The provider contract follows Google's [structured output documentation](https://aistudio.google.com/docs/structured-output),
-[image input documentation](https://aistudio.google.com/docs/image-understanding),
-and [Interactions REST reference](https://aistudio.google.com/api-reference/interactions-api/create-interaction).
-Requests use `store=false`, bounded HTTP timeouts and payload sizes; no identity,
-email or report content is sent to the model. A model's confidence is a routing
+The provider contract follows OpenRouter's [structured output documentation](https://openrouter.ai/docs/guides/features/structured-outputs),
+[image input documentation](https://openrouter.ai/docs/guides/overview/multimodal/image-understanding),
+and [Chat Completions reference](https://openrouter.ai/docs/api/api-reference/chat/create-a-chat-completion).
+Requests use Bearer authentication, a strict JSON schema, compatible-provider
+routing, a 512-token output limit, bounded HTTP timeouts, photo downloads and responses;
+no account identity, email fields or report content is added to the listing
+payload. Provider data retention follows the OpenRouter/account/provider settings;
+this integration does not claim zero retention. A model's confidence is a routing
 signal, not a calibrated safety guarantee. Validate the configured model on
 synthetic acceptance examples before enabling it on hosted listings.
 
@@ -84,6 +92,11 @@ duplicate workers and banned sellers cannot be overwritten by stale agent output
 Browser users cannot change a referenced photo until the listing is deleted,
 which preserves normal delete-then-photo-cleanup behavior. Trusted storage/service
 administrators can bypass storage RLS and must preserve that immutability rule.
+
+Malformed, refused, truncated, oversized, or tool-call responses always require
+human review. Duplicate or extra verdict fields are rejected locally even if a
+provider does not enforce the requested schema. Authentication, credit, rate-limit,
+and server errors never auto-approve a listing and do not expose the key in logs.
 
 ## Three-strike operation
 
@@ -104,5 +117,12 @@ unaudited strike-reset control. Verify messaging, purchases and storage against
 the actual merged/hosted schema before deployment. New marketplace tables need
 the same eligibility restrictions.
 
-No hosted migrations, production account mutations, real student/provider calls,
-GitHub issue closures, or external comments were made during local implementation.
+No hosted migrations, production account mutations, real student calls, GitHub
+issue closures, or external comments were made during local implementation.
+
+On November 29, the OpenRouter integration passed 256 backend/database and 176
+frontend tests on the host and in both required Docker services. A live smoke
+test with the configured key submitted one synthetic textbook listing and received
+HTTP 200 with a valid approval verdict (0.98 confidence). It accessed no database.
+The hosted worker and live photo review remain unverified; configure the database
+login and migrations above before starting automatic approval on real listings.
