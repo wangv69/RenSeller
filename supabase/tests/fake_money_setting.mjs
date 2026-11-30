@@ -15,7 +15,7 @@ try {
     create role authenticated;
     create schema auth;
     grant usage on schema auth to anon, authenticated;
-    create table auth.users (id uuid primary key);
+    create table auth.users (id uuid primary key, raw_app_meta_data jsonb);
     create function auth.jwt() returns jsonb language sql stable as
       $$ select current_setting('request.jwt.claims', true)::jsonb $$;
     create function auth.uid() returns uuid language sql stable as
@@ -32,9 +32,9 @@ try {
   await run('../migrations/202611180001_fake_wallet_transactions.sql')
   await db.exec(`
     insert into auth.users values
-      ('00000000-0000-0000-0000-000000000001'),
-      ('00000000-0000-0000-0000-000000000002'),
-      ('00000000-0000-0000-0000-000000000003');
+      ('00000000-0000-0000-0000-000000000001', '{"group":"user","role":"admin"}'),
+      ('00000000-0000-0000-0000-000000000002', '{"group":"admin"}'),
+      ('00000000-0000-0000-0000-000000000003', '{"group":"user"}');
     insert into public.listings
       select i, '00000000-0000-0000-0000-000000000002', 10, 'Listing ' || i
       from generate_series(1, 5) as i;
@@ -44,6 +44,7 @@ try {
     select public.start_purchase(2);
   `)
   await run('../migrations/202611290001_fake_money_setting.sql')
+  await run('../migrations/202611300001_fake_money_account_group.sql')
   await run('./fake_money_setting.sql')
   console.log('Fake money settings integration tests passed.')
 } catch (error) {

@@ -1,5 +1,5 @@
 set role authenticated;
-set request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000003","user_metadata":{"role":"admin"}}';
+set request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000003","user_metadata":{"group":"admin"}}';
 
 do $$
 begin
@@ -61,7 +61,11 @@ begin
 end;
 $$;
 
-set request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000003","app_metadata":{"role":"admin"}}';
+reset role;
+update auth.users set raw_app_meta_data = '{"group":"admin"}'
+where id = '00000000-0000-0000-0000-000000000003';
+set role authenticated;
+set request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000003","app_metadata":{"group":"user"}}';
 do $$
 begin
   begin
@@ -93,7 +97,7 @@ begin
 end;
 $$;
 
-set request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000002","app_metadata":{"role":"admin"}}';
+set request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000002","app_metadata":{"group":"admin"}}';
 select public.set_fake_money_enabled(false);
 do $$
 begin
@@ -120,6 +124,26 @@ begin
 end;
 $$;
 
+reset role;
+update auth.users set raw_app_meta_data = '{"group":"user"}'
+where id = '00000000-0000-0000-0000-000000000002';
+set role authenticated;
+set request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000002","app_metadata":{"group":"admin"}}';
+do $$
+begin
+  perform public.set_fake_money_enabled(true);
+  raise exception 'A stale admin group granted access';
+exception when insufficient_privilege then null;
+end;
+$$;
+set request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000001","app_metadata":{"role":"admin"}}';
+do $$
+begin
+  perform public.set_fake_money_enabled(true);
+  raise exception 'The legacy role granted access';
+exception when insufficient_privilege then null;
+end;
+$$;
 reset role;
 do $$
 begin

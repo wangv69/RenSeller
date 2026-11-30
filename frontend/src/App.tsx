@@ -577,7 +577,7 @@ function App() {
             onDeleteListing={deleteListing}
             purchases={purchases}
             walletBalance={fakeMoneyEnabled ? walletBalance : null}
-            marketplaceSettings={session && session.user.app_metadata?.role === 'admin' && (
+            marketplaceSettings={session && session.user.app_metadata?.group === 'admin' && (
               <MarketplacePaymentSettings
                 key={session.user.id}
                 enabled={fakeMoneyEnabled}

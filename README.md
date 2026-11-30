@@ -261,8 +261,10 @@ in-person payment. Checkout reserves the listing and messages the seller so
 the buyer and seller can arrange pickup and payment. The buyer confirms receipt
 from **Profile → Purchase & listing history**.
 
-Admins with `app_metadata.role` set to `admin` in Supabase Auth can change the
-site-wide **Fake money** setting under **Profile → Marketplace payments**.
-Assign that role through trusted Supabase Auth administration and sign in again
-to pick up the updated session claims. A setting change applies to new orders.
-Pending orders continue with the payment mode they started with.
+Apply `supabase/migrations/202611300001_fake_money_account_group.sql` to use the
+existing Supabase account groups for payment settings. Users whose
+`account_group` is `admin` (stored in Supabase Auth as `app_metadata.group`)
+can toggle **Fake money** under **Profile → Marketplace payments**. Sign in
+again after a group change to refresh the profile controls. A setting change
+applies to new orders. Pending orders continue with the payment mode they
+started with.

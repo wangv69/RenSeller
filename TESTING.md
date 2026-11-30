@@ -56,6 +56,11 @@ node supabase/tests/fake_money_setting.mjs <scratch-directory>/node_modules/@ele
 This test exercises database writes and RLS. Verification of delivery through
 hosted Supabase Realtime still requires separate browser sessions.
 
+The account-group regression tests initially found the switch missing for
+group admins and visible for the legacy role. The SQL test rejected a current
+group admin before the migration. The updated checks cover both cases and
+verify that a revoked admin cannot write with a stale token.
+
 Before changing SQL policies, run isolated Supabase integration checks for anonymous access, non-RPI users, participant-only reads, sender spoofing, self-messaging, nonmember recipients, immutable messages, and body limits (blank, 1, 2000, 2001 characters). Verify directory synchronization for confirmation, ban/deletion and metadata changes. Never run destructive fixtures against production.
 
 Frontend coverage reports remaining callback/guard branches, including loading/duplicate submission races, delayed responses after unmount, some modal interactions, and periodic polling. These remain explicit gaps; passing tests do not mean every possible behavior is covered. Open `frontend/coverage/index.html` for exact uncovered lines after running coverage.

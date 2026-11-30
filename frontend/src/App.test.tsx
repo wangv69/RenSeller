@@ -19,7 +19,7 @@ const { client, listingsQuery, favoritesQuery, walletQuery, settingsQuery, purch
 })
 const changeHandlers: Record<string, (payload: unknown) => void> = {}
 const changeChannel = { on: vi.fn(), subscribe: vi.fn() }
-let accountMetadata: { app_metadata?: { role: string }; user_metadata?: { role: string } }
+let accountMetadata: { app_metadata?: { group?: string; role?: string }; user_metadata?: { group: string } }
 vi.mock('./lib/supabase', () => ({ supabase: client }))
 vi.mock('./Auth', () => ({
   default: function TestAuth({ onProfileOpen, onSessionChange }: { onProfileOpen: () => void; onSessionChange: (session: unknown) => void }) {
@@ -443,7 +443,7 @@ it('cancels a pending purchase and refunds the wallet', async () => {
 })
 
 it('lets a trusted admin turn fake money off and back on', async () => {
-  accountMetadata = { app_metadata: { role: 'admin' } }
+  accountMetadata = { app_metadata: { group: 'admin' } }
   client.rpc.mockResolvedValue({ error: null })
   await start()
   fireEvent.click(screen.getByRole('button', { name: 'Account' }))
@@ -458,7 +458,7 @@ it('lets a trusted admin turn fake money off and back on', async () => {
 })
 
 it('keeps the previous setting when an admin update fails', async () => {
-  accountMetadata = { app_metadata: { role: 'admin' } }
+  accountMetadata = { app_metadata: { group: 'admin' } }
   let finish: (result: unknown) => void = () => undefined
   client.rpc.mockReturnValue(new Promise((resolve) => { finish = resolve }))
   await start()
@@ -472,8 +472,11 @@ it('keeps the previous setting when an admin update fails', async () => {
   expect(toggle).toBeEnabled()
 })
 
-it('hides admin controls from a user with an editable admin role', async () => {
-  accountMetadata = { user_metadata: { role: 'admin' } }
+it.each([
+  { user_metadata: { group: 'admin' } },
+  { app_metadata: { group: 'user', role: 'admin' } },
+])('hides payment controls without the trusted admin group (%j)', async (metadata) => {
+  accountMetadata = metadata
   await start()
   fireEvent.click(screen.getByRole('button', { name: 'Account' }))
   expect(await screen.findByRole('button', { name: 'Purchase & listing history' })).toBeInTheDocument()
