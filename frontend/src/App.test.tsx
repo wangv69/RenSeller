@@ -673,7 +673,9 @@ const courseRows = [
 function listingsWith(data: unknown[]) {
   const listings = query({ data, error: null })
   queries.mockImplementation((table: string) =>
-    table === 'listings' ? listings : query({ data: table === 'messaging_members' ? members : [], error: null }),
+    table === 'listings'
+      ? listings
+      : query({ data: table === 'messaging_members' ? members : [], error: null }),
   )
   return listings
 }
@@ -775,9 +777,9 @@ it('does not match a textbook for a different course', async () => {
 })
 
 it('offers the schedule upload on the home page and reads a schedule with the signed-in token', async () => {
-  const fetchMock = vi.fn().mockResolvedValue(
-    new Response(JSON.stringify({ courses: [{ code: 'MATH-1010', title: 'Calculus I' }] }), { status: 200 }),
-  )
+  const schedule = { courses: [{ code: 'MATH-1010', title: 'Calculus I' }] }
+  const response = new Response(JSON.stringify(schedule), { status: 200 })
+  const fetchMock = vi.fn().mockResolvedValue(response)
   vi.stubGlobal('fetch', fetchMock)
   await start()
   fireEvent.click(screen.getByRole('button', { name: 'Upload your schedule' }))
@@ -807,7 +809,9 @@ it('returns to the home page when a student signs out from their profile', async
 it('returns to the home page when a student signs out from a seller profile', async () => {
   await start()
   fireEvent.click(screen.getAllByRole('button', { name: /Listed by Calculus Seller/ }).at(-1)!)
-  expect((await screen.findAllByRole('heading', { name: 'Calculus Seller' })).length).toBeGreaterThan(0)
+  expect(
+    (await screen.findAllByRole('heading', { name: 'Calculus Seller' })).length,
+  ).toBeGreaterThan(0)
   fireEvent.click(screen.getByRole('button', { name: 'Test sign out' }))
   expect(await screen.findByRole('heading', { name: /Find your next/ })).toBeInTheDocument()
   expect(screen.queryByRole('heading', { name: 'Calculus Seller' })).not.toBeInTheDocument()

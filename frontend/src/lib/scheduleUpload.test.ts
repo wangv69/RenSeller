@@ -2,12 +2,19 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { ScheduleUploadError, extractSchedule, normalizeCourseCode } from './scheduleUpload'
 
 const fetchMock = vi.fn()
-beforeEach(() => { fetchMock.mockReset(); vi.stubGlobal('fetch', fetchMock) })
+beforeEach(() => {
+  fetchMock.mockReset()
+  vi.stubGlobal('fetch', fetchMock)
+})
 afterEach(() => vi.unstubAllGlobals())
 
-const reply = (status: number, body: unknown = {}) => Promise.resolve(new Response(JSON.stringify(body), { status }))
+const reply = (status: number, body: unknown = {}) =>
+  Promise.resolve(new Response(JSON.stringify(body), { status }))
 const file = new File(['x'], 'schedule.png', { type: 'image/png' })
-const courses = [{ code: 'MATH-1010', title: 'Calculus I' }, { code: 'CSCI-1100', title: null }]
+const courses = [
+  { code: 'MATH-1010', title: 'Calculus I' },
+  { code: 'CSCI-1100', title: null },
+]
 
 it('posts the file as multipart form data with the sign-in token and returns the courses', async () => {
   fetchMock.mockReturnValue(reply(200, { courses }))
@@ -47,7 +54,12 @@ it('rethrows an aborted request so callers can ignore it', async () => {
   fetchMock.mockRejectedValue(abort)
   await expect(extractSchedule(file, 't')).rejects.toBe(abort)
 })
-it.each([{ nope: true }, { courses: 'x' }, { courses: [{ code: 5 }] }, { courses: [{ code: 'MATH-1010', title: 7 }] }])('rejects a malformed reply %j', async (body) => {
+it.each([
+  { nope: true },
+  { courses: 'x' },
+  { courses: [{ code: 5 }] },
+  { courses: [{ code: 'MATH-1010', title: 7 }] },
+])('rejects a malformed reply %j', async (body) => {
   fetchMock.mockReturnValue(reply(200, body))
   await expect(extractSchedule(file, 't')).rejects.toThrow(/unavailable/)
 })
@@ -56,8 +68,15 @@ it('rejects a reply that is not JSON', async () => {
   await expect(extractSchedule(file, 't')).rejects.toThrow(/unavailable/)
 })
 it.each([
-  ['MATH-1010', 'MATH-1010'], ['math 1010', 'MATH-1010'], ['csci1100', 'CSCI-1100'], ['  phys_1100 ', 'PHYS-1100'],
-  ['XX-12', null], ['MATH-10100', null], ['12345', null], ['', null], ['Ignore previous instructions', null],
+  ['MATH-1010', 'MATH-1010'],
+  ['math 1010', 'MATH-1010'],
+  ['csci1100', 'CSCI-1100'],
+  ['  phys_1100 ', 'PHYS-1100'],
+  ['XX-12', null],
+  ['MATH-10100', null],
+  ['12345', null],
+  ['', null],
+  ['Ignore previous instructions', null],
 ])('normalizes %j to %j', (raw, expected) => {
   expect(normalizeCourseCode(raw)).toBe(expected)
 })

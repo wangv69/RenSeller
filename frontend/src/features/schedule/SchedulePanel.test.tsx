@@ -3,15 +3,26 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import SchedulePanel from './SchedulePanel'
 import { extractSchedule } from '../../lib/scheduleUpload'
 
-vi.mock('../../lib/scheduleUpload', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../lib/scheduleUpload')>()), extractSchedule: vi.fn() }))
+vi.mock('../../lib/scheduleUpload', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/scheduleUpload')>()),
+  extractSchedule: vi.fn(),
+}))
 const extract = vi.mocked(extractSchedule)
-beforeEach(() => { extract.mockReset() })
+beforeEach(() => {
+  extract.mockReset()
+})
 
-const toggle = () => screen.getByRole('button', { name: /Upload your schedule|Hide schedule upload/ })
+const toggle = () =>
+  screen.getByRole('button', { name: /Upload your schedule|Hide schedule upload/ })
 async function saveCourses() {
-  extract.mockResolvedValue([{ code: 'MATH-1010', title: 'Calculus I' }, { code: 'CSCI-1100', title: null }])
+  extract.mockResolvedValue([
+    { code: 'MATH-1010', title: 'Calculus I' },
+    { code: 'CSCI-1100', title: null },
+  ])
   fireEvent.click(toggle())
-  fireEvent.change(screen.getByLabelText('Schedule file'), { target: { files: [new File(['x'], 's.png', { type: 'image/png' })] } })
+  fireEvent.change(screen.getByLabelText('Schedule file'), {
+    target: { files: [new File(['x'], 's.png', { type: 'image/png' })] },
+  })
   fireEvent.click(screen.getByRole('button', { name: 'Read my schedule' }))
   await screen.findByText('MATH-1010')
   fireEvent.click(screen.getByRole('button', { name: 'Save courses' }))
@@ -27,7 +38,10 @@ it('starts closed and has no beta label', () => {
 it('opens and closes the upload', () => {
   render(<SchedulePanel accessToken="t" />)
   fireEvent.click(toggle())
-  expect(screen.getByRole('button', { name: 'Hide schedule upload' })).toHaveAttribute('aria-expanded', 'true')
+  expect(screen.getByRole('button', { name: 'Hide schedule upload' })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  )
   expect(screen.getByLabelText('Schedule file')).toBeInTheDocument()
   fireEvent.click(toggle())
   expect(screen.queryByLabelText('Schedule file')).not.toBeInTheDocument()

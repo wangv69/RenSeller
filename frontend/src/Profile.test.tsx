@@ -263,20 +263,60 @@ it('shows every category on a saved listing', async () => {
   expect(screen.getByText(/Electronics, Furniture.*Fair.*Test seller/)).toBeInTheDocument()
 })
 
-const ownProfile = (soldCount?: number) => render(<Profile onBack={vi.fn()} onToggleSaved={vi.fn()} onDeleteListing={vi.fn()} savedListings={[]} postedListings={[]} soldCount={soldCount} />)
-it.each([[12, '12 items sold'], [2, '2 items sold'], [1, '1 item sold']])('shows %i sold on your own profile as %j', async (count, text) => {
+const ownProfile = (soldCount?: number) =>
+  render(
+    <Profile
+      onBack={vi.fn()}
+      onToggleSaved={vi.fn()}
+      onDeleteListing={vi.fn()}
+      savedListings={[]}
+      postedListings={[]}
+      soldCount={soldCount}
+    />,
+  )
+it.each([
+  [12, '12 items sold'],
+  [2, '2 items sold'],
+  [1, '1 item sold'],
+])('shows %i sold on your own profile as %j', async (count, text) => {
   ownProfile(count)
   await screen.findByRole('heading', { name: 'Profile' })
   expect(screen.getByText(text)).toBeInTheDocument()
 })
-it.each([[0], [undefined]])('hides the sold count on your own profile when it is %s', async (count) => {
-  ownProfile(count)
-  await screen.findByRole('heading', { name: 'Profile' })
-  expect(screen.queryByText(/sold/)).not.toBeInTheDocument()
-})
-const soldItem = { id: 1, title: 'Desk lamp', price: '$5', category: ['Furniture'], image: 'lamp.png', condition: 'Good', seller: 'Jordan Student' }
-const sellerProfile = (sold: number) => render(<SellerProfile sellerName="Jordan Student" listings={[]} soldListings={Array.from({ length: sold }, (_, index) => ({ ...soldItem, id: 100 + index, title: `Sold item ${index}` }))} savedListings={[]} />)
-it.each([[3, '3 items sold'], [1, '1 item sold']])('shows %i sold items on a seller profile as %j', (count, text) => {
+it.each([[0], [undefined]])(
+  'hides the sold count on your own profile when it is %s',
+  async (count) => {
+    ownProfile(count)
+    await screen.findByRole('heading', { name: 'Profile' })
+    expect(screen.queryByText(/sold/)).not.toBeInTheDocument()
+  },
+)
+const soldItem = {
+  id: 1,
+  title: 'Desk lamp',
+  price: '$5',
+  category: ['Furniture'],
+  image: 'lamp.png',
+  condition: 'Good',
+  seller: 'Jordan Student',
+}
+const sellerProfile = (sold: number) =>
+  render(
+    <SellerProfile
+      sellerName="Jordan Student"
+      listings={[]}
+      soldListings={Array.from({ length: sold }, (_, index) => ({
+        ...soldItem,
+        id: 100 + index,
+        title: `Sold item ${index}`,
+      }))}
+      savedListings={[]}
+    />,
+  )
+it.each([
+  [3, '3 items sold'],
+  [1, '1 item sold'],
+])('shows %i sold items on a seller profile as %j', (count, text) => {
   sellerProfile(count)
   expect(screen.getByText(text)).toBeInTheDocument()
 })

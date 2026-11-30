@@ -3,18 +3,30 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import ScheduleUpload from './ScheduleUpload'
 import { ScheduleUploadError, extractSchedule } from '../../lib/scheduleUpload'
 
-vi.mock('../../lib/scheduleUpload', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../lib/scheduleUpload')>()), extractSchedule: vi.fn() }))
+vi.mock('../../lib/scheduleUpload', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/scheduleUpload')>()),
+  extractSchedule: vi.fn(),
+}))
 const extract = vi.mocked(extractSchedule)
-const found = [{ code: 'MATH-1010', title: 'Calculus I' }, { code: 'CSCI-1100', title: null }]
+const found = [
+  { code: 'MATH-1010', title: 'Calculus I' },
+  { code: 'CSCI-1100', title: null },
+]
 const png = () => new File(['x'], 'schedule.png', { type: 'image/png' })
-beforeEach(() => { extract.mockReset() })
+beforeEach(() => {
+  extract.mockReset()
+})
 
-function choose(file: File) { fireEvent.change(screen.getByLabelText('Schedule file'), { target: { files: [file] } }) }
+function choose(file: File) {
+  fireEvent.change(screen.getByLabelText('Schedule file'), { target: { files: [file] } })
+}
 async function readSchedule(result = found) {
   extract.mockResolvedValue(result)
   fireEvent.click(screen.getByRole('button', { name: 'Read my schedule' }))
   await waitFor(() => expect(extract).toHaveBeenCalled())
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Read my schedule' })).toBeEnabled())
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Read my schedule' })).toBeEnabled(),
+  )
 }
 function setup(props: Partial<React.ComponentProps<typeof ScheduleUpload>> = {}) {
   const onConfirm = vi.fn()
@@ -24,13 +36,21 @@ function setup(props: Partial<React.ComponentProps<typeof ScheduleUpload>> = {})
 
 it('accepts only supported file types and says the file is not kept', () => {
   setup()
-  expect(screen.getByLabelText('Schedule file')).toHaveAttribute('accept', 'application/pdf,image/png,image/jpeg,image/webp')
+  expect(screen.getByLabelText('Schedule file')).toHaveAttribute(
+    'accept',
+    'application/pdf,image/png,image/jpeg,image/webp',
+  )
   expect(screen.getByText(/don't keep the file/i)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Read my schedule' })).toBeDisabled()
 })
 it.each([
   [new File(['x'], 'a.gif', { type: 'image/gif' }), /PDF, PNG, JPEG, or WebP/],
-  [Object.defineProperty(new File(['x'], 'big.png', { type: 'image/png' }), 'size', { value: 5 * 1024 * 1024 + 1 }), /5 MB/],
+  [
+    Object.defineProperty(new File(['x'], 'big.png', { type: 'image/png' }), 'size', {
+      value: 5 * 1024 * 1024 + 1,
+    }),
+    /5 MB/,
+  ],
 ])('rejects a bad file before reading it', (file, message) => {
   setup()
   choose(file)
@@ -55,7 +75,11 @@ it('reads the chosen file and lists the courses found', async () => {
 })
 it('shows a loading state and blocks a second request while reading', async () => {
   let finish: (value: typeof found) => void = () => {}
-  extract.mockReturnValue(new Promise((resolve) => { finish = resolve }))
+  extract.mockReturnValue(
+    new Promise((resolve) => {
+      finish = resolve
+    }),
+  )
   setup()
   choose(png())
   fireEvent.click(screen.getByRole('button', { name: 'Read my schedule' }))
@@ -116,7 +140,9 @@ it('asks signed-out visitors to sign in without calling the service', () => {
   expect(extract).not.toHaveBeenCalled()
 })
 it('shows the service message on failure and lets the student retry', async () => {
-  extract.mockRejectedValueOnce(new ScheduleUploadError('Try again tomorrow, or add your courses by hand.'))
+  extract.mockRejectedValueOnce(
+    new ScheduleUploadError('Try again tomorrow, or add your courses by hand.'),
+  )
   setup()
   choose(png())
   fireEvent.click(screen.getByRole('button', { name: 'Read my schedule' }))
@@ -135,7 +161,10 @@ it('uses a generic message for unexpected errors', async () => {
 })
 it('cancels the request when unmounted', async () => {
   let signal: AbortSignal | undefined
-  extract.mockImplementation((_file, _token, s) => { signal = s; return new Promise(() => {}) })
+  extract.mockImplementation((_file, _token, s) => {
+    signal = s
+    return new Promise(() => {})
+  })
   const view = render(<ScheduleUpload accessToken="t" onConfirm={vi.fn()} />)
   choose(png())
   fireEvent.click(screen.getByRole('button', { name: 'Read my schedule' }))
@@ -171,7 +200,11 @@ it('lets the student add courses by hand without reading a file', () => {
   expect(onConfirm).toHaveBeenCalledWith([{ code: 'MATH-1010', title: null }])
 })
 it('keeps adding by hand available when reading fails', async () => {
-  extract.mockRejectedValue(new ScheduleUploadError('Reading your schedule is unavailable right now. You can add your courses by hand.'))
+  extract.mockRejectedValue(
+    new ScheduleUploadError(
+      'Reading your schedule is unavailable right now. You can add your courses by hand.',
+    ),
+  )
   setup()
   choose(png())
   fireEvent.click(screen.getByRole('button', { name: 'Read my schedule' }))

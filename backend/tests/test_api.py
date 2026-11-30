@@ -4,6 +4,7 @@ from unittest.mock import MagicMock
 import jwt
 import psycopg
 import pytest
+from cryptography.hazmat.primitives.asymmetric import ec, rsa
 from fastapi.testclient import TestClient
 
 from app import db, main
@@ -108,7 +109,7 @@ def test_auth_claims(client, monkeypatch, email, status, metadata):
     monkeypatch.setattr(auth.jwt, 'decode', decode)
     response = client.get('/auth/me', headers={'Authorization': 'Bearer test'})
     assert response.status_code == status
-    decode.assert_called_once_with('test', 'public-key', algorithms=['RS256'], audience='authenticated', issuer='https://example.test/auth/v1')
+    decode.assert_called_once_with('test', 'public-key', algorithms=['RS256', 'ES256'], audience='authenticated', issuer='https://example.test/auth/v1')
     if status == 200:
         assert response.json() == {'id': 'student-id', 'email': email, 'username': metadata.get('username', 'student'), 'group': 'user'}
 
@@ -163,3 +164,37 @@ def test_jwks_configuration(monkeypatch):
     auth.get_jwks_client()
     factory.assert_called_once_with('https://example.test/auth/v1/.well-known/jwks.json')
     auth.get_jwks_client.cache_clear()
+
+
+@pytest.mark.parametrize('algorithm,make_key', [
+    ('ES256', lambda: ec.generate_private_key(ec.SECP256R1())),
+    ('RS256', lambda: rsa.generate_private_key(public_exponent=65537, key_size=2048)),
+])
+def test_accepts_real_tokens_signed_with_the_projects_algorithms(client, monkeypatch, algorithm, make_key):
+    # Supabase projects sign with ES256 or RS256 depending on their key settings.
+    private_key = make_key()
+    monkeypatch.setenv('SUPABASE_URL', 'https://example.test')
+    jwks = MagicMock()
+    jwks.get_signing_key_from_jwt.return_value = SimpleNamespace(key=private_key.public_key())
+    monkeypatch.setattr(auth, 'get_jwks_client', lambda: jwks)
+    token = jwt.encode(
+        {'sub': 'student-id', 'email': 'student@rpi.edu', 'aud': 'authenticated', 'iss': 'https://example.test/auth/v1'},
+        private_key,
+        algorithm=algorithm,
+    )
+    response = client.get('/auth/me', headers={'Authorization': f'Bearer {token}'})
+    assert response.status_code == 200
+    assert response.json()['email'] == 'student@rpi.edu'
+
+
+def test_rejects_tokens_signed_with_a_symmetric_algorithm(client, monkeypatch):
+    monkeypatch.setenv('SUPABASE_URL', 'https://example.test')
+    jwks = MagicMock()
+    jwks.get_signing_key_from_jwt.return_value = SimpleNamespace(key='public-key')
+    monkeypatch.setattr(auth, 'get_jwks_client', lambda: jwks)
+    token = jwt.encode(
+        {'sub': 'x', 'email': 'student@rpi.edu', 'aud': 'authenticated', 'iss': 'https://example.test/auth/v1'},
+        'a-shared-secret-that-is-long-enough-for-hs256',
+        algorithm='HS256',
+    )
+    assert client.get('/auth/me', headers={'Authorization': f'Bearer {token}'}).status_code == 401
