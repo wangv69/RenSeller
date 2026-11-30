@@ -58,6 +58,11 @@ export function resetSmokeClient(group = 'admin') {
     ],
     direct_messages: [],
     user_reports: [],
+    listing_favorites: [],
+    purchases: [],
+    fake_wallets: [{ user_id: student.id, balance: 500 }],
+    marketplace_transactions: [],
+    seller_ratings: [],
   }
 }
 resetSmokeClient()
@@ -203,7 +208,7 @@ const client = {
     const channel = {
       on: () => channel,
       subscribe: (listener: (status: string) => void) => {
-        queueMicrotask(() => listener('SUBSCRIBED'))
+        queueMicrotask(() => listener?.('SUBSCRIBED'))
         return channel
       },
     }

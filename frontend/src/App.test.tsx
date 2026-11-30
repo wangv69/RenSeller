@@ -58,8 +58,16 @@ it('allows only admins to open user management and closes it on sign-out', async
   expect(screen.queryByRole('button', { name: 'Manage users' })).not.toBeInTheDocument()
 })
 
-const { client } = vi.hoisted(() => ({
-  client: { from: vi.fn(), rpc: vi.fn(), auth: { getUser: vi.fn() }, storage: { from: vi.fn() } },
+const { client, queries } = vi.hoisted(() => ({
+  queries: vi.fn(),
+  client: {
+    channel: vi.fn(),
+    removeChannel: vi.fn(),
+    from: vi.fn(),
+    rpc: vi.fn(),
+    auth: { getUser: vi.fn() },
+    storage: { from: vi.fn() },
+  },
 }))
 const bucket = { upload: vi.fn(), remove: vi.fn(), getPublicUrl: vi.fn() }
 vi.mock('./lib/supabase', () => ({ supabase: client }))
@@ -112,9 +120,25 @@ const members = [
 ]
 beforeEach(() => {
   vi.resetAllMocks()
-  session.user.app_metadata = {}
   client.from.mockImplementation((table: string) =>
-    query({ data: table === 'messaging_members' ? members : rows, error: null }),
+    [
+      'listing_favorites',
+      'purchases',
+      'fake_wallets',
+      'marketplace_transactions',
+      'seller_ratings',
+    ].includes(table)
+      ? query({ data: [], error: null })
+      : queries(table),
+  )
+  const channel = { on: vi.fn().mockReturnThis(), subscribe: vi.fn().mockReturnThis() }
+  client.channel.mockReturnValue(channel)
+  session.user.app_metadata = {}
+  queries.mockImplementation((table: string) =>
+    query({
+      data: table === 'messaging_members' ? members : table === 'listings' ? rows : [],
+      error: null,
+    }),
   )
   client.auth.getUser.mockResolvedValue({ data: { user: { id: 'self' } } })
   client.storage.from.mockReturnValue(bucket)
@@ -148,7 +172,7 @@ it('keeps known seller names when another legacy listing has no seller', async (
       error: ids.includes(null) ? { message: 'Invalid seller ID' } : null,
     }),
   )
-  client.from.mockImplementation((table: string) =>
+  queries.mockImplementation((table: string) =>
     table === 'messaging_members'
       ? directory
       : query({ data: [{ ...rows[0], seller_id: null }, rows[1]], error: null }),
@@ -159,7 +183,7 @@ it('keeps known seller names when another legacy listing has no seller', async (
 })
 
 it('removes a deleted owner listing from the marketplace and saved listings', async () => {
-  client.from.mockImplementation((table: string) =>
+  queries.mockImplementation((table: string) =>
     query({
       data: table === 'messaging_members' ? members : [{ ...rows[0], seller_id: 'self' }, rows[1]],
       error: null,
@@ -169,7 +193,7 @@ it('removes a deleted owner listing from the marketplace and saved listings', as
   fireEvent.click(screen.getAllByRole('button', { name: 'Save listing' })[0])
   fireEvent.click(screen.getByText('Calculus book'))
   const deletion = query({ data: [{ id: 1, image_path: null }], error: null })
-  client.from.mockReturnValue({ delete: vi.fn().mockReturnValue(deletion) })
+  queries.mockReturnValue({ delete: vi.fn().mockReturnValue(deletion) })
   fireEvent.click(screen.getByRole('button', { name: 'Delete listing' }))
   fireEvent.click(screen.getByRole('button', { name: 'Yes, delete it' }))
   expect(await screen.findByRole('status')).toHaveTextContent('Listing deleted.')
@@ -225,7 +249,7 @@ it.each([
   ['legacy array literal', '{Textbooks,Furniture}'],
   ['legacy JSON array', '["Textbooks","Furniture"]'],
 ])('displays and searches all categories from a %s listing', async (_format, category) => {
-  client.from.mockImplementation((table: string) =>
+  queries.mockImplementation((table: string) =>
     query({
       data: table === 'messaging_members' ? members : [{ ...rows[0], category }],
       error: null,
@@ -251,7 +275,7 @@ it('requires a selling category and submits multiple selections in canonical ord
   fireEvent.click(dialog.getByRole('button', { name: 'Furniture' }))
   fireEvent.click(dialog.getByRole('button', { name: 'Electronics' }))
   const insert = query({ data: { ...rows[0], id: 3 }, error: null })
-  client.from.mockReturnValue(insert)
+  queries.mockReturnValue(insert)
   fireEvent.click(dialog.getByRole('button', { name: 'Post listing' }))
   expect(await screen.findByRole('status')).toHaveTextContent('submitted for review')
   expect(insert.insert).toHaveBeenCalledWith(
@@ -289,7 +313,7 @@ it('opens a direct message conversation with the listing seller', async () => {
   expect(await screen.findByText('Contacting seller-1')).toBeInTheDocument()
 })
 it('shows listing service errors', async () => {
-  client.from.mockReturnValue(query({ data: null, error: { message: 'Listing service offline' } }))
+  queries.mockReturnValue(query({ data: null, error: { message: 'Listing service offline' } }))
   render(<App />)
   expect(await screen.findByText('Listing service offline')).toBeInTheDocument()
 })
@@ -299,7 +323,7 @@ it.each(['denied', 'rejected'])(
   async (failure) => {
     const directory = query({ data: null, error: { message: 'Directory access denied' } })
     if (failure === 'rejected') directory.in.mockRejectedValueOnce(new Error('Directory offline'))
-    client.from.mockImplementation((table: string) =>
+    queries.mockImplementation((table: string) =>
       table === 'listings' ? query({ data: rows, error: null }) : directory,
     )
     await start()
@@ -345,7 +369,7 @@ it('requires authentication before creating a listing', async () => {
 it('submits a listing for approval without publishing it immediately', async () => {
   await sell()
   const insert = query({ data: { ...rows[0], id: 3, name: 'New book', price: 15 }, error: null })
-  client.from.mockReturnValue(insert)
+  queries.mockReturnValue(insert)
   fireEvent.click(screen.getByRole('button', { name: 'Post listing' }))
   expect(await screen.findByRole('status')).toHaveTextContent('submitted for review')
   expect(screen.queryByText('New book')).not.toBeInTheDocument()
@@ -361,7 +385,7 @@ it('submits a listing for approval without publishing it immediately', async () 
 })
 it('preserves the listing form after a failed insert', async () => {
   await sell()
-  client.from.mockReturnValue(query({ data: null, error: { message: 'Insert denied' } }))
+  queries.mockReturnValue(query({ data: null, error: { message: 'Insert denied' } }))
   fireEvent.click(screen.getByRole('button', { name: 'Post listing' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('Insert denied')
   expect(screen.getByLabelText('Item title')).toHaveValue(' New book ')
@@ -372,7 +396,7 @@ function choosePhoto(file = photo()) {
   fireEvent.change(screen.getByLabelText('Photo'), { target: { files: [file] } })
 }
 it('shows a listing photo from storage and a placeholder when there is none', async () => {
-  client.from.mockImplementation((table: string) =>
+  queries.mockImplementation((table: string) =>
     query({
       data:
         table === 'messaging_members'
@@ -398,7 +422,7 @@ it('uploads the chosen photo and saves its path with the listing', async () => {
     data: { ...rows[0], id: 3, name: 'New book', price: 15, image_path: 'self/uploaded.png' },
     error: null,
   })
-  client.from.mockReturnValue(insert)
+  queries.mockReturnValue(insert)
   fireEvent.click(screen.getByRole('button', { name: 'Post listing' }))
   expect(await screen.findByRole('status')).toHaveTextContent('submitted for review')
   const [path, file, options] = bucket.upload.mock.calls[0]
@@ -414,7 +438,7 @@ it('rejects an unsupported photo before anything is uploaded', async () => {
   choosePhoto(new File(['x'], 'a.gif', { type: 'image/gif' }))
   expect(screen.getByRole('alert')).toHaveTextContent('JPEG, PNG, or WebP')
   fireEvent.click(screen.getByRole('button', { name: 'Post listing' }))
-  await waitFor(() => expect(client.from).toHaveBeenCalledTimes(2))
+  await waitFor(() => expect(screen.getByText('Calculus book')).toBeInTheDocument())
   expect(bucket.upload).not.toHaveBeenCalled()
 })
 it('keeps the form and skips the insert when the upload fails', async () => {
@@ -422,7 +446,7 @@ it('keeps the form and skips the insert when the upload fails', async () => {
   choosePhoto()
   bucket.upload.mockResolvedValue({ error: { message: 'Upload denied' } })
   const insert = query({ data: null, error: null })
-  client.from.mockReturnValue(insert)
+  queries.mockReturnValue(insert)
   fireEvent.click(screen.getByRole('button', { name: 'Post listing' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('Upload denied')
   expect(insert.insert).not.toHaveBeenCalled()
@@ -432,7 +456,7 @@ it('keeps the form and skips the insert when the upload fails', async () => {
 it('removes the uploaded photo when the listing insert fails', async () => {
   await sell()
   choosePhoto()
-  client.from.mockReturnValue(query({ data: null, error: { message: 'Insert denied' } }))
+  queries.mockReturnValue(query({ data: null, error: { message: 'Insert denied' } }))
   fireEvent.click(screen.getByRole('button', { name: 'Post listing' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('Insert denied')
   expect(bucket.remove).toHaveBeenCalledWith([bucket.upload.mock.calls[0][0]])
@@ -440,7 +464,7 @@ it('removes the uploaded photo when the listing insert fails', async () => {
 it('clears the chosen photo after posting', async () => {
   await sell()
   choosePhoto()
-  client.from.mockReturnValue(query({ data: { ...rows[0], id: 3, name: 'New book' }, error: null }))
+  queries.mockReturnValue(query({ data: { ...rows[0], id: 3, name: 'New book' }, error: null }))
   fireEvent.click(screen.getByRole('button', { name: 'Post listing' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   fireEvent.click(screen.getByRole('button', { name: /Sell an item/ }))
@@ -449,7 +473,7 @@ it('clears the chosen photo after posting', async () => {
 
 it('requests only approved listings for the public marketplace', async () => {
   const listings = query({ data: rows, error: null })
-  client.from.mockImplementation((table: string) =>
+  queries.mockImplementation((table: string) =>
     table === 'listings' ? listings : query({ data: members, error: null }),
   )
   await start()
@@ -476,7 +500,7 @@ it('lets admins open moderation and closes it on sign-out', async () => {
 
 it('removes a moderated listing from the marketplace after confirmation', async () => {
   session.user.app_metadata = { group: 'admin' }
-  client.from.mockImplementation((table: string) =>
+  queries.mockImplementation((table: string) =>
     query({
       data:
         table === 'messaging_members'
@@ -494,7 +518,7 @@ it('removes a moderated listing from the marketplace after confirmation', async 
   })
   fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
   client.rpc.mockImplementation(() => {
-    client.from.mockImplementation((table: string) =>
+    queries.mockImplementation((table: string) =>
       query({ data: table === 'messaging_members' ? members : [rows[1]], error: null }),
     )
     return query({ data: null, error: null })
@@ -557,7 +581,7 @@ it.each(['authentication', 'upload', 'insert'])(
     if (stage === 'insert') {
       const insert = query({ data: null, error: null })
       insert.single.mockRejectedValueOnce(new Error('Connection lost'))
-      client.from.mockReturnValue(insert)
+      queries.mockReturnValue(insert)
     }
     fireEvent.click(screen.getByRole('button', { name: 'Post listing' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Unable to post listing')
@@ -575,7 +599,7 @@ it('keeps a pending listing locked until authentication and posting finish', asy
     }),
   )
   fireEvent.click(screen.getByRole('button', { name: 'Post listing' }))
-  expect(screen.getByRole('button', { name: 'Postingâ€¦' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Posting…' })).toBeDisabled()
   expect(screen.getByLabelText('Item title')).toBeDisabled()
   expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
   expect(screen.getByRole('button', { name: 'Close' })).toBeDisabled()
@@ -589,7 +613,7 @@ it('keeps a pending listing locked until authentication and posting finish', asy
 it('reports a rejected marketplace request and lets the visitor retry', async () => {
   const failed = query({ data: null, error: null })
   failed.order.mockRejectedValueOnce(new Error('Connection lost'))
-  client.from.mockReturnValueOnce(failed)
+  queries.mockReturnValueOnce(failed)
   render(<App />)
   expect(await screen.findByRole('alert')).toHaveTextContent('Unable to load listings')
   fireEvent.click(screen.getByRole('button', { name: 'Retry listings' }))
@@ -605,7 +629,7 @@ it('does not fetch seller details after the marketplace unmounts', async () => {
       finish = resolve
     }),
   )
-  client.from.mockReturnValueOnce(request)
+  queries.mockReturnValueOnce(request)
   const { unmount } = render(<App />)
   unmount()
   await act(async () => finish({ data: rows, error: null }))

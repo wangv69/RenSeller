@@ -3,6 +3,7 @@ import type { Listing } from './listing'
 type ListingCardProps = {
   listing: Listing
   saved: boolean
+  onOpenSeller?: (id: string) => void
   onOpen: (listing: Listing) => void
   onToggleFavorite: (id: number) => void
 }
@@ -11,6 +12,7 @@ export default function ListingCard({
   listing,
   saved,
   onOpen,
+  onOpenSeller,
   onToggleFavorite,
 }: ListingCardProps) {
   return (
@@ -47,7 +49,17 @@ export default function ListingCard({
           RPI campus <span>·</span> {listing.category.join(', ')}
         </p>
         <p className="seller-line">
-          <span className="avatar">{listing.seller[0]}</span> Listed by {listing.seller}
+          <button
+            className="seller-profile-link"
+            type="button"
+            disabled={!listing.sellerId}
+            onClick={(event) => {
+              event.stopPropagation()
+              if (listing.sellerId) onOpenSeller?.(listing.sellerId)
+            }}
+          >
+            <span className="avatar">{listing.seller[0]}</span> Listed by {listing.seller}
+          </button>
         </p>
       </div>
     </article>

@@ -718,3 +718,74 @@ h3 {
     padding: 30px 23px;
   }
 }
+
+.wallet-home-balance {
+  color: var(--rpi-red);
+  font-family: 'Roboto Condensed', sans-serif;
+  font-size: 18px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.seller-profile-link {
+  background: transparent;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+  text-align: left;
+}
+.seller-profile-link:hover {
+  color: var(--rpi-red);
+}
+.transaction-modal {
+  background: var(--paper);
+  max-width: 460px;
+  padding: 32px;
+  position: relative;
+  width: 100%;
+}
+.transaction-summary {
+  background: #f2f2f0;
+  display: grid;
+  gap: 10px;
+  margin: 20px 0;
+  padding: 18px;
+}
+.transaction-summary span {
+  display: flex;
+  justify-content: space-between;
+}
+.transaction-notice {
+  align-items: center;
+  background: #202124;
+  bottom: 24px;
+  color: white;
+  display: flex;
+  gap: 16px;
+  left: 50%;
+  padding: 14px 18px;
+  position: fixed;
+  transform: translateX(-50%);
+  z-index: 20;
+}
+.transaction-notice button {
+  background: transparent;
+  border: 0;
+  color: white;
+  cursor: pointer;
+  font-size: 20px;
+}
+.rating-actions {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.rating-actions button {
+  background: transparent;
+  border: 0;
+  color: #b58a00;
+  cursor: pointer;
+  font-size: 22px;
+  padding: 2px;
+}

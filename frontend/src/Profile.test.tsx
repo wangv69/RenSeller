@@ -233,11 +233,11 @@ it('skips the upload when the session has ended', async () => {
   expect(bucket.upload).not.toHaveBeenCalled()
 })
 
-it('shows purchase and listing history', async () => {
+it('shows empty purchase and listing history until real data is provided', async () => {
   await renderProfile()
   fireEvent.click(screen.getByRole('button', { name: 'Purchase & listing history' }))
-  expect(screen.getByText('Calculus: Early Transcendentals')).toBeInTheDocument()
-  expect(screen.getByText('Sold')).toBeInTheDocument()
+  expect(screen.getByText('No purchases yet')).toBeInTheDocument()
+  expect(screen.getByText('No listings posted yet')).toBeInTheDocument()
 })
 it('shows an empty saved state that returns to listings', async () => {
   const props = await renderProfile()

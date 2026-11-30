@@ -1,48 +1,68 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
 import { supabase } from './lib/supabase'
-import type { Listing } from './features/listings/listing'
 import './Profile.css'
+import type { Purchase, PendingTransaction, SavedListing } from './features/profiles/types'
+export type { Purchase, PendingTransaction } from './features/profiles/types'
+export { default as SellerProfile } from './features/profiles/SellerProfile'
 import AccountStanding from './features/reports/AccountStanding'
 
 type ProfileProps = {
   userId?: string
   onBack: () => void
   savedListings: SavedListing[]
+  postedListings?: SavedListing[]
   onToggleSaved: (id: number) => void
+  onDeleteListing?: (listing: SavedListing) => void
+  purchases?: Purchase[]
+  walletBalance?: number
+  pendingTransactions?: PendingTransaction[]
+  onConfirmReceived?: (transactionId: string) => void
+  onCancelPurchase?: (transactionId: string) => void
+  onRateSeller?: (transactionId: string, sellerId: string, rating: number) => void
+  rating?: { average: number; count: number }
 }
-
-type SavedListing = Omit<Listing, 'sellerId'>
 
 type Feedback = {
   message: string
   type: 'error' | 'success'
 }
 
-const dormOptions = ['North Hall', 'Bray Hall', 'Nason Hall', 'Barton Hall']
-
-const purchases = [
-  {
-    title: 'Calculus: Early Transcendentals',
-    seller: 'Evan T.',
-    date: 'September 18, 2026',
-    price: '$35',
-    status: 'Completed',
-  },
-  {
-    title: 'Sony noise-canceling headphones',
-    seller: 'Priya S.',
-    date: 'August 29, 2026',
-    price: '$90',
-    status: 'Completed',
-  },
+const dormOptions = [
+  'Barton Hall',
+  'Blitman Residence Commons',
+  'Bray Hall',
+  'BARH',
+  'Cary Hall',
+  'Crocket Hall',
+  'Davison/Nugent Hall',
+  'E-Complex',
+  'Hall Hall',
+  'Nason Hall',
+  'North Hall',
+  'Polytechnic Apartments',
+  'Quad',
+  'RAHP A',
+  'RAHP B',
+  'Sharp Hall',
+  'Stacwyck Apartments',
+  'Warren Hall',
 ]
 
-const listings = [
-  { title: 'MacBook Air M2, 13-inch', date: 'September 24, 2026', price: '$650', status: 'Active' },
-  { title: 'Vintage varsity jacket', date: 'September 2, 2026', price: '$48', status: 'Sold' },
-]
-
-export default function Profile({ onBack, savedListings, onToggleSaved, userId }: ProfileProps) {
+export default function Profile({
+  userId,
+  onBack,
+  savedListings,
+  postedListings = [],
+  onToggleSaved,
+  onDeleteListing,
+  purchases = [],
+  walletBalance = 500,
+  pendingTransactions = [],
+  onConfirmReceived,
+  onCancelPurchase,
+  onRateSeller,
+  rating,
+}: ProfileProps) {
   const [profileImage, setProfileImage] = useState('')
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
@@ -248,8 +268,15 @@ export default function Profile({ onBack, savedListings, onToggleSaved, userId }
                   <p className="eyebrow">ACCOUNT DETAILS</p>
                   <h2>{fullName || username}</h2>
                   <p className="profile-username">@{username}</p>
+                  <p className="profile-username">
+                    ★{' '}
+                    {rating
+                      ? `${rating.average.toFixed(1)} · ${rating.count} ratings`
+                      : 'No ratings yet'}
+                  </p>
                   {group && <p>Account group: {group === 'admin' ? 'Admin' : 'User'}</p>}
                   {userId && <AccountStanding key={userId} targetId={userId} />}
+                  <p className="profile-wallet">${walletBalance.toFixed(2).replace(/\.00$/, '')}</p>
                 </div>
               </div>
 
@@ -335,59 +362,147 @@ export default function Profile({ onBack, savedListings, onToggleSaved, userId }
             </>
           ) : activeSection === 'history' ? (
             <div className="history-stack">
+              {pendingTransactions.length > 0 && (
+                <div className="profile-panel">
+                  <div className="profile-panel-heading">
+                    <div>
+                      <p className="eyebrow">PENDING</p>
+                      <h2>Purchases awaiting receipt</h2>
+                    </div>
+                    <span className="history-count">{pendingTransactions.length} items</span>
+                  </div>
+                  <div className="history-list">
+                    {pendingTransactions.map((transaction) => (
+                      <article className="history-row" key={transaction.id}>
+                        <div>
+                          <h3>{transaction.title}</h3>
+                          <p>
+                            Seller: {transaction.seller} · {transaction.amount}
+                          </p>
+                        </div>
+                        <div className="history-price">
+                          <button
+                            type="button"
+                            className="sell-button"
+                            onClick={() => onConfirmReceived?.(transaction.id)}
+                          >
+                            Confirm received
+                          </button>
+                          <button
+                            type="button"
+                            className="remove-saved-button"
+                            onClick={() => onCancelPurchase?.(transaction.id)}
+                          >
+                            Cancel purchase
+                          </button>
+                          <div className="rating-actions">
+                            {[1, 2, 3, 4, 5].map((rating) => (
+                              <button
+                                type="button"
+                                key={rating}
+                                aria-label={`Rate seller ${rating} stars`}
+                                onClick={() =>
+                                  onRateSeller?.(transaction.id, transaction.sellerId, rating)
+                                }
+                              >
+                                ★
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                </div>
+              )}
               <div className="profile-panel">
                 <div className="profile-panel-heading">
                   <div>
                     <p className="eyebrow">PURCHASES</p>
                     <h2>Purchase history</h2>
                   </div>
-                  <span className="history-count">{purchases.length} items</span>
+                  <span className="history-count">
+                    {purchases.length} {purchases.length === 1 ? 'item' : 'items'}
+                  </span>
                 </div>
-                <div className="history-list">
-                  {purchases.map((purchase) => (
-                    <article className="history-row" key={purchase.title}>
-                      <div>
-                        <h3>{purchase.title}</h3>
-                        <p>
-                          Bought from {purchase.seller} · {purchase.date}
-                        </p>
-                      </div>
-                      <div className="history-price">
-                        <strong>{purchase.price}</strong>
-                        <span>{purchase.status}</span>
-                      </div>
-                    </article>
-                  ))}
-                </div>
+                {purchases.length > 0 ? (
+                  <div className="history-list">
+                    {purchases.map((purchase) => (
+                      <article className="history-row" key={purchase.id}>
+                        <div>
+                          <h3>{purchase.title}</h3>
+                          <p>
+                            Bought from {purchase.seller} · {purchase.date}
+                          </p>
+                        </div>
+                        <div className="history-price">
+                          <strong>{purchase.price}</strong>
+                          <span>{purchase.status}</span>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="saved-listings-empty">
+                    <strong>No purchases yet</strong>
+                    <span>Completed purchases will appear here.</span>
+                  </div>
+                )}
               </div>
               <div className="profile-panel">
                 <div className="profile-panel-heading">
                   <div>
                     <p className="eyebrow">SELLING</p>
-                    <h2>Listing history</h2>
+                    <h2>My listings</h2>
                   </div>
-                  <span className="history-count">{listings.length} items</span>
+                  <span className="history-count">
+                    {postedListings.length} {postedListings.length === 1 ? 'item' : 'items'}
+                  </span>
                 </div>
-                <div className="history-list">
-                  {listings.map((listing) => (
-                    <article className="history-row" key={listing.title}>
-                      <div>
-                        <h3>{listing.title}</h3>
-                        <p>Listed on {listing.date}</p>
-                      </div>
-                      <div className="history-price">
-                        <strong>{listing.price}</strong>
-                        <span
-                          className={
-                            listing.status === 'Sold' ? 'history-status sold' : 'history-status'
-                          }
-                        >
-                          {listing.status}
-                        </span>
-                      </div>
-                    </article>
-                  ))}
-                </div>
+                {postedListings.length > 0 ? (
+                  <div className="history-list">
+                    {postedListings.map((listing) => (
+                      <article className="history-row" key={listing.id}>
+                        <div>
+                          <h3>{listing.title}</h3>
+                          <p>
+                            {listing.category} · {listing.condition}
+                          </p>
+                        </div>
+                        <div className="history-price">
+                          <strong>{listing.price}</strong>
+                          <span>
+                            {listing.moderationStatus && listing.moderationStatus !== 'approved'
+                              ? ({
+                                  pending: 'Pending review',
+                                  rejected: 'Rejected',
+                                  removed: 'Removed',
+                                }[listing.moderationStatus] ?? 'Pending review')
+                              : listing.status === 'sold'
+                                ? 'Sold'
+                                : listing.status === 'reserved'
+                                  ? 'Reserved'
+                                  : 'Active'}
+                          </span>
+                          {listing.status !== 'reserved' && listing.status !== 'sold' && (
+                            <button
+                              type="button"
+                              className="remove-saved-button"
+                              onClick={() => onDeleteListing?.(listing)}
+                            >
+                              Delete
+                            </button>
+                          )}
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="saved-listings-empty">
+                    <strong>No listings posted yet</strong>
+                    <span>Items you post will appear here.</span>
+                  </div>
+                )}
               </div>
             </div>
           ) : (

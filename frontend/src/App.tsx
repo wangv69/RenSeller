@@ -3,7 +3,11 @@ import type { Session } from '@supabase/supabase-js'
 import Messages from './Messages'
 import './App.css'
 import Auth from './Auth'
-import Profile from './Profile'
+import Profile, { SellerProfile } from './Profile'
+import { useMarketplaceAccount } from './features/listings/useMarketplaceAccount'
+import { useListingChanges } from './features/listings/useListingChanges'
+import PurchaseDialog from './features/listings/PurchaseDialog'
+import RatingDialog from './features/listings/RatingDialog'
 import Moderation from './Moderation'
 import Users from './Users'
 import ReportReview from './features/reports/ReportReview'
@@ -18,17 +22,31 @@ function App() {
   const [showMessages, setShowMessages] = useState(false)
   const [messageRecipientId, setMessageRecipientId] = useState<string | null>(null)
   const [search, setSearch] = useState('')
-  const [favorites, setFavorites] = useState<number[]>([])
+  const [purchaseListing, setPurchaseListing] = useState<Listing | null>(null)
+  const [selectedSellerId, setSelectedSellerId] = useState<string | null>(null)
   const [showSellForm, setShowSellForm] = useState(false)
   const [selectedListing, setSelectedListing] = useState<Listing | null>(null)
   const [showModeration, setShowModeration] = useState(false)
   const [showUsers, setShowUsers] = useState(false)
   const [showReports, setShowReports] = useState(false)
   const [listingNotice, setListingNotice] = useState('')
-  const { listings, setListings, loading, error, reload } = useListings()
+  const { listings, setListings, loading, error, reload } = useListings(session?.user.id ?? null)
+  const account = useMarketplaceAccount(session?.user.id ?? null, listings, reload)
+  const { favorites, setFavorites, toggleFavorite } = account
+  useListingChanges({
+    onInserted: reload,
+    onUpdated: reload,
+    onDeleted: (id) => {
+      setListings((current) => current.filter((listing) => listing.id !== id))
+      setSelectedListing((current) => (current?.id === id ? null : current))
+      setPurchaseListing((current) => (current?.id === id ? null : current))
+    },
+  })
   const handleSessionChange = useCallback((nextSession: Session | null) => {
     setSession(nextSession)
     if (!nextSession) {
+      setPurchaseListing(null)
+      setSelectedListing(null)
       setShowMessages(false)
       setShowSellForm(false)
       setMessageRecipientId(null)
@@ -58,17 +76,39 @@ function App() {
   }
 
   function returnHome() {
+    setSelectedSellerId(null)
+    setCurrentPage('home')
     window.location.hash = 'top'
-  }
-
-  function toggleFavorite(id: number) {
-    setFavorites((current) =>
-      current.includes(id) ? current.filter((favoriteId) => favoriteId !== id) : [...current, id],
-    )
   }
 
   function closeListingDetails() {
     setSelectedListing(null)
+  }
+
+  async function confirmPurchase() {
+    if (purchaseListing && (await account.purchase(purchaseListing))) {
+      setPurchaseListing(null)
+      setSelectedListing(null)
+    }
+  }
+
+  function rateSeller(rating: number) {
+    const transaction = account.ratingTransaction
+    if (transaction) void account.rateSeller(transaction.id, transaction.sellerId, rating)
+  }
+
+  function handleListingDeleted(id: number, notice: string) {
+    setListings((current) => current.filter((listing) => listing.id !== id))
+    setFavorites((current) => current.filter((favorite) => favorite !== id))
+    setSelectedListing(null)
+    setListingNotice(notice)
+  }
+
+  function messageSeller(sellerId: string) {
+    if (!session) return
+    setSelectedListing(null)
+    setMessageRecipientId(sellerId)
+    setShowMessages(true)
   }
 
   function openReports() {
@@ -164,6 +204,19 @@ function App() {
       </header>
 
       <main id="top">
+        {account.error && !purchaseListing && (
+          <p className="page-width" role="alert">
+            {account.error}
+          </p>
+        )}
+        {account.notice && (
+          <p className="page-width" role="status">
+            {account.notice}
+          </p>
+        )}
+        {session && (
+          <p className="page-width">${account.walletBalance.toFixed(2).replace(/\.00$/, '')}</p>
+        )}
         {listingNotice && (
           <p className="page-width" role="status">
             {listingNotice}
@@ -192,12 +245,48 @@ function App() {
               reload()
             }}
           />
+        ) : selectedSellerId ? (
+          <SellerProfile
+            sellerName={
+              listings.find((listing) => listing.sellerId === selectedSellerId)?.seller ??
+              'RPI student'
+            }
+            listings={listings.filter(
+              (listing) =>
+                listing.sellerId === selectedSellerId &&
+                listing.status !== 'sold' &&
+                listing.status !== 'reserved' &&
+                listing.moderationStatus === 'approved',
+            )}
+            soldListings={listings.filter(
+              (listing) => listing.sellerId === selectedSellerId && listing.status === 'sold',
+            )}
+            rating={account.ratings[selectedSellerId]}
+            savedListings={
+              selectedSellerId === session?.user.id
+                ? listings.filter((listing) => favorites.includes(listing.id))
+                : []
+            }
+            onBack={returnHome}
+          />
         ) : currentPage === 'profile' ? (
           <Profile
             userId={session?.user.id}
             onBack={returnHome}
             savedListings={listings.filter((listing) => favorites.includes(listing.id))}
             onToggleSaved={toggleFavorite}
+            postedListings={listings.filter((listing) => listing.sellerId === session?.user.id)}
+            onDeleteListing={(listing) => {
+              const original = listings.find((item) => item.id === listing.id)
+              if (original) setSelectedListing(original)
+            }}
+            purchases={account.purchases}
+            walletBalance={account.walletBalance}
+            pendingTransactions={account.pendingTransactions}
+            onConfirmReceived={account.confirmReceived}
+            onCancelPurchase={account.cancelPurchase}
+            onRateSeller={account.rateSeller}
+            rating={session ? account.ratings[session.user.id] : undefined}
           />
         ) : (
           <Marketplace
@@ -210,6 +299,8 @@ function App() {
             onOpenListing={setSelectedListing}
             onToggleFavorite={toggleFavorite}
             onRetry={reload}
+            accessToken={session?.access_token}
+            onOpenSeller={setSelectedSellerId}
           />
         )}
       </main>
@@ -237,29 +328,38 @@ function App() {
         </div>
       </footer>
 
-      {selectedListing && (
+      {selectedListing && !purchaseListing && (
         <ListingDetails
           listing={selectedListing}
           saved={favorites.includes(selectedListing.id)}
+          onBuy={setPurchaseListing}
           canMessage={!!session}
           currentUserId={session?.user.id ?? null}
-          onDeleted={(id, notice) => {
-            setListings((current) => current.filter((listing) => listing.id !== id))
-            setFavorites((current) => current.filter((favorite) => favorite !== id))
-            setSelectedListing(null)
-            setListingNotice(notice)
-          }}
+          onDeleted={handleListingDeleted}
           onClose={closeListingDetails}
           onToggleFavorite={toggleFavorite}
-          onMessage={(sellerId) => {
-            if (!session) return
-            setSelectedListing(null)
-            setMessageRecipientId(sellerId)
-            setShowMessages(true)
-          }}
+          onMessage={messageSeller}
         />
       )}
 
+      {session && purchaseListing && (
+        <PurchaseDialog
+          listing={purchaseListing}
+          balance={account.walletBalance}
+          busy={account.busy}
+          error={account.error}
+          onClose={() => setPurchaseListing(null)}
+          onConfirm={confirmPurchase}
+        />
+      )}
+      {session && account.ratingTransaction && (
+        <RatingDialog
+          transaction={account.ratingTransaction}
+          busy={account.busy}
+          onClose={account.dismissRating}
+          onRate={rateSeller}
+        />
+      )}
       {session && (
         <SellListingForm
           key={`sell:${session.user.id}`}

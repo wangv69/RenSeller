@@ -374,3 +374,11 @@
     margin-left: 92px;
   }
 }
+
+.profile-wallet {
+  color: var(--rpi-red);
+  font-family: 'Roboto Condensed', sans-serif;
+  font-size: 24px;
+  font-weight: 700;
+  margin: 8px 0 0;
+}

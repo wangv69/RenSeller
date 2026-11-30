@@ -20,7 +20,7 @@ change account groups. Current admins can use the **Manage users** screen.
 
 ### Manage collaborators in the website
 
-Apply `202611130001_account_groups.sql`, then `202611130002_protect_admin_groups.sql`,
+Apply `202611160001_account_groups.sql`, then `202611160002_protect_admin_groups.sql`,
 after the listing moderation migration. The second migration also upgrades installations
 that already applied the original account-management migration.
 Collaborators sign up with their RPI email and confirm it; they automatically

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { toListing, type Listing, type ListingRow } from './listing'
 
-export function useListings() {
+export function useListings(userId: string | null = null) {
   const [listings, setListings] = useState<Listing[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -21,7 +21,9 @@ export function useListings() {
         }
         const result = await supabase
           .from('listings')
-          .select('id, name, price, category, condition, image_path, seller_id')
+          .select(
+            'id, name, price, category, condition, image_path, seller_id, status, moderation_status',
+          )
           .eq('moderation_status', 'approved')
           .order('id', { ascending: false })
         if (cancelled) return
@@ -69,5 +71,56 @@ export function useListings() {
     }
   }, [revision])
 
-  return { listings, setListings, loading, error, reload: () => setRevision((value) => value + 1) }
+  const [owned, setOwned] = useState<{ userId: string | null; listings: Listing[] }>({
+    userId: null,
+    listings: [],
+  })
+  useEffect(() => {
+    let cancelled = false
+    async function loadOwned() {
+      if (!supabase || !userId) return
+      try {
+        const result = await supabase
+          .from('listings')
+          .select(
+            'id, name, price, category, condition, image_path, seller_id, status, moderation_status',
+          )
+          .eq('seller_id', userId)
+          .order('id', { ascending: false })
+        if (cancelled) return
+        if (result.error) {
+          setError(result.error.message)
+          return
+        }
+        setOwned({
+          userId,
+          listings: ((result.data ?? []) as ListingRow[])
+            .filter((row) => row.seller_id === userId)
+            .map(toListing),
+        })
+      } catch {
+        if (!cancelled) setError('Unable to load your listings. Please try again.')
+      }
+    }
+    void loadOwned()
+    return () => {
+      cancelled = true
+    }
+  }, [userId, revision])
+
+  const ownListings = owned.userId === userId ? owned.listings : []
+  const allListings = [
+    ...new Map([...listings, ...ownListings].map((listing) => [listing.id, listing])).values(),
+  ]
+  function updateListings(update: (current: Listing[]) => Listing[]) {
+    setListings(update)
+    setOwned((current) => ({ ...current, listings: update(current.listings) }))
+  }
+  return {
+    listings: allListings,
+    setListings: updateListings,
+    loading,
+    error,
+    reload: () => setRevision((value) => value + 1),
+  }
 }

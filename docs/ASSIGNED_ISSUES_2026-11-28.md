@@ -18,7 +18,7 @@ conversation ordering (`b7c98c5`), course IDs (`6ac3dee`), schedule matching
 (`ffda627`) and profile lookup repairs (`f3596e7`). Those changes do not implement
 reporting or automatic moderation. Issues #35/#36/#37 are already closed.
 
-## Branch boundary
+## Original branch boundary (historical)
 
 Work is isolated on `fix/assigned-issues-25-26-47`, based on `origin/feat/frontend`
 at `cdd3373`, under `.worktrees/assigned-issues`. This preserves the existing
@@ -50,6 +50,10 @@ Do not blindly apply all files from both histories as one migration chain.
 
 ## Runtime setup
 
+The work is now integrated into the main checkout on `feat/frontend`. See
+[main integration](MAIN_INTEGRATION_2026-11-29.md) for the combined migration order
+and migration-history reconciliation before applying any hosted SQL.
+
 1. On the componentized frontend schema, apply existing moderation, account-group,
    protected-admin and listing-repair migrations first. Then apply
    `202611280001_user_reports.sql` and `202611280002_listing_agent.sql` in order.
@@ -58,14 +62,14 @@ Do not blindly apply all files from both histories as one migration chain.
    functions; browser roles, including admins, cannot run the agent functions.
    Use the hosting provider's secret manager for the login password. The worker
    switches into this limited role inside each database transaction.
-3. Copy `.env.example` to the git-ignored `.env.local` in this worktree's root.
+3. Copy `.env.example` to the git-ignored `.env.local` in the repository root.
    Set server-side `MODERATION_DATABASE_URL`, `SUPABASE_URL`, and
    `OPENROUTER_API_KEY` there. The key goes only to OpenRouter's HTTPS endpoint.
    `MODERATION_MODEL` defaults to `google/gemini-2.5-flash-lite`; override it with
    another OpenRouter model ID that supports images and structured JSON output.
    No API key belongs in a `VITE_*` variable or frontend build. `GEMINI_API_KEY`
    is no longer used. A text-only model cannot review listing photos.
-4. From this worktree's root, start
+4. From the repository root, start
    `docker compose --env-file .env.local --profile moderation up -d --build moderation-worker`.
    The worker processes at most ten listings per pass and waits 60 seconds between
    passes. Without configuration it fails explicitly. A one-pass alternative is

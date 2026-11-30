@@ -217,8 +217,8 @@ before the protective follow-up migration. A database test verifies project-owne
 no admins remain, followed by promotion of a collaborator. Directory and mutation
 tests failed for missing RPCs before the migration was implemented; UI and navigation tests
 failed before the corresponding components and controls existed. Apply
-`supabase/migrations/202611130001_account_groups.sql` and then
-`supabase/migrations/202611130002_protect_admin_groups.sql` after the listing moderation migration.
+`supabase/migrations/202611160001_account_groups.sql` and then
+`supabase/migrations/202611160002_protect_admin_groups.sql` after the listing moderation migration.
 See `docs/USER_GROUPS.md` for first-admin setup. Hosted migration deployment and browser checks
 remain unverified. Remaining Users branches include cancellation races and unusual thrown values.
 
@@ -227,3 +227,17 @@ The unit suites use synthetic fixtures and mock service boundaries. Listing mode
 Before changing SQL policies, run isolated Supabase integration checks for anonymous access, non-RPI users, participant-only reads, sender spoofing, self-messaging, nonmember recipients, immutable messages, and body limits (blank, 1, 2000, 2001 characters). Verify directory synchronization for confirmation, ban/deletion and metadata changes. Never run destructive fixtures against production.
 
 Frontend coverage reports remaining callback/guard branches, including loading/duplicate submission races, delayed responses after unmount, some modal interactions, and periodic polling. These remain explicit gaps; passing tests do not mean every possible behavior is covered. Open `frontend/coverage/index.html` for exact uncovered lines after running coverage.
+
+
+## Main integration on November 29
+
+See [main integration evidence and deployment](docs/MAIN_INTEGRATION_2026-11-29.md)
+for tests-first failures, preserved incoming features, unique migration versions,
+root reviewer configuration and hosted deployment limits. Backend validation passed
+296 tests on Windows and in Docker, with 100% statement and branch coverage.
+Frontend validation passed 272 tests on Windows and in Docker, with 97.35% lines,
+95.01% statements, 94.65% functions and 88.59% branches on the host. Frontend lint,
+production build and formatting passed. Seller-profile sales/saved/self-detail
+rendering and remaining callback/error guards are still included in coverage and
+partly uncovered; see the generated report for exact lines. The final CSS merge
+keeps both branches' rules once, rather than duplicating the base styles.

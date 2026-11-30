@@ -19,6 +19,7 @@ export function query(result: unknown) {
 }
 
 export const session = {
+  access_token: 'test-token',
   user: {
     id: 'self',
     email: 'test@rpi.edu',

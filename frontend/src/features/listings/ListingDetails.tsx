@@ -7,6 +7,7 @@ type ListingDetailsProps = {
   saved: boolean
   canMessage: boolean
   currentUserId: string | null
+  onBuy?: (listing: Listing) => void
   onDeleted: (id: number, notice: string) => void
   onClose: () => void
   onToggleFavorite: (id: number) => void
@@ -19,6 +20,7 @@ export default function ListingDetails({
   canMessage,
   currentUserId,
   onDeleted,
+  onBuy,
   onClose,
   onToggleFavorite,
   onMessage,
@@ -43,7 +45,7 @@ export default function ListingDetails({
           type="button"
           aria-label="Close listing details"
         >
-          ×
+          Ã—
         </button>
         <div className="listing-modal-image">
           <img src={listing.image} alt={listing.title} />
@@ -58,32 +60,45 @@ export default function ListingDetails({
             <strong>{listing.price}</strong>
           </div>
           <p className="listing-modal-meta">
-            RPI campus <span>·</span> Listed by {listing.seller}
+            RPI campus <span>Â·</span> Listed by {listing.seller}
           </p>
           <p className="modal-copy">
             A campus pickup listing in {listing.condition.toLowerCase()}. Message the seller to ask
             a question or arrange a convenient meeting time.
           </p>
-          <ReportUserButton
-            key={`${currentUserId}:${listing.sellerId}`}
-            userId={currentUserId}
-            targetId={listing.sellerId}
-          />
+          {listing.sellerId && (
+            <ReportUserButton
+              key={`${currentUserId}:${listing.sellerId}`}
+              userId={currentUserId}
+              targetId={listing.sellerId}
+            />
+          )}
           <div className="listing-modal-actions">
-            {currentUserId && currentUserId === listing.sellerId && (
-              <DeleteListingButton
-                key={`${listing.id}:${currentUserId}`}
-                listingId={listing.id}
-                userId={currentUserId}
-                onDeleted={onDeleted}
-              />
-            )}
+            {currentUserId &&
+              listing.sellerId &&
+              currentUserId !== listing.sellerId &&
+              (!listing.status || listing.status === 'active') &&
+              onBuy && (
+                <button className="sell-button" type="button" onClick={() => onBuy(listing)}>
+                  Buy item
+                </button>
+              )}
+            {currentUserId &&
+              currentUserId === listing.sellerId &&
+              (!listing.status || listing.status === 'active') && (
+                <DeleteListingButton
+                  key={`${listing.id}:${currentUserId}`}
+                  listingId={listing.id}
+                  userId={currentUserId}
+                  onDeleted={onDeleted}
+                />
+              )}
             <button
               className="favorite-detail-button"
               type="button"
               onClick={() => onToggleFavorite(listing.id)}
             >
-              {saved ? '♥ Saved' : '♡ Save listing'}
+              {saved ? 'â™¥ Saved' : 'â™¡ Save listing'}
             </button>
             <button
               className="sell-button"
@@ -98,7 +113,7 @@ export default function ListingDetails({
                   : 'Sign in to contact this seller'
               }
             >
-              Message seller <span>→</span>
+              Message seller <span>â†’</span>
             </button>
           </div>
         </div>

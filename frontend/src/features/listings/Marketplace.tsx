@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { categories, type Listing } from './listing'
 import ListingCard from './ListingCard'
+import SmartSearchButton from './SmartSearchButton'
+import type { SmartFilters } from '../../lib/smartSearch'
 
 type MarketplaceProps = {
   listings: Listing[]
@@ -11,6 +13,8 @@ type MarketplaceProps = {
   onSearchChange: (value: string) => void
   onOpenListing: (listing: Listing) => void
   onToggleFavorite: (id: number) => void
+  accessToken?: string | null
+  onOpenSeller?: (id: string) => void
   onRetry: () => void
 }
 
@@ -24,10 +28,19 @@ export default function Marketplace({
   onOpenListing,
   onToggleFavorite,
   onRetry,
+  accessToken,
+  onOpenSeller,
 }: MarketplaceProps) {
   const [activeCategories, setActiveCategories] = useState<string[]>([])
   const [showFilters, setShowFilters] = useState(false)
   const [condition, setCondition] = useState('All conditions')
+  const [maxPrice, setMaxPrice] = useState<number | null>(null)
+  function applySmartFilters(filters: SmartFilters) {
+    onSearchChange(filters.keywords)
+    setActiveCategories(filters.categories)
+    setCondition(filters.condition ?? 'All conditions')
+    setMaxPrice(filters.max_price)
+  }
   const [sort, setSort] = useState('newest')
 
   function toggleCategory(category: string) {
@@ -49,6 +62,9 @@ export default function Marketplace({
         listing.category.some((category) => activeCategories.includes(category))
       const searchText = `${listing.title} ${listing.category.join(' ')}`.toLowerCase()
       return (
+        (!listing.status || listing.status === 'active') &&
+        (!listing.moderationStatus || listing.moderationStatus === 'approved') &&
+        (maxPrice === null || Number(listing.price.slice(1)) <= maxPrice) &&
         matchesCategory &&
         searchText.includes(search.toLowerCase()) &&
         (condition === 'All conditions' || listing.condition === condition)
@@ -64,6 +80,21 @@ export default function Marketplace({
 
   return (
     <>
+      <div className="page-width">
+        <SmartSearchButton
+          query={search}
+          accessToken={accessToken ?? null}
+          onResult={applySmartFilters}
+        />
+        {maxPrice !== null && (
+          <p>
+            Under ${maxPrice}{' '}
+            <button type="button" aria-label="Clear price limit" onClick={() => setMaxPrice(null)}>
+              ?
+            </button>
+          </p>
+        )}
+      </div>
       <section className="welcome-band">
         <div className="page-width welcome-content">
           <div>
@@ -75,9 +106,9 @@ export default function Marketplace({
               Buy, sell, and trade with people around you. No shipping, no strangers, no hassle.
             </p>
             <div className="trust-row">
-              <span>✓ Student-first</span>
-              <span>✓ Local pickup</span>
-              <span>✓ No listing fees</span>
+              <span>âœ“ Student-first</span>
+              <span>âœ“ Local pickup</span>
+              <span>âœ“ No listing fees</span>
             </div>
           </div>
         </div>
@@ -97,6 +128,7 @@ export default function Marketplace({
               onSearchChange('')
               setCondition('All conditions')
               setSort('newest')
+              setMaxPrice(null)
             }}
           >
             View all listings <span></span>
@@ -161,7 +193,7 @@ export default function Marketplace({
           </div>
         )}
         {loading ? (
-          <p>Loading…</p>
+          <p>Loadingâ€¦</p>
         ) : error ? (
           <div>
             <p role="alert">{error}</p>
@@ -175,6 +207,7 @@ export default function Marketplace({
               <ListingCard
                 key={listing.id}
                 listing={listing}
+                onOpenSeller={onOpenSeller}
                 saved={favorites.includes(listing.id)}
                 onOpen={onOpenListing}
                 onToggleFavorite={onToggleFavorite}
