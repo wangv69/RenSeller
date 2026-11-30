@@ -424,3 +424,10 @@ checkout screenshots were reviewed. Both backend suites retain 302 passing tests
 with 100% statement/branch coverage. No purchasing SQL or backend behavior changed.
 These checks do not establish live hosted two-account checkout or a live provider
 review; those are deployment checks after the user's SQL/configuration steps.
+
+Separate runtime verification on November 30 confirmed the dedicated hosted
+reviewer login connects over TLS and has the required role/function permissions.
+The local Docker worker started successfully and logged `Reviewed 7 listings.`
+These were operational checks against the configured service, not unit tests.
+The batch count alone does not distinguish model decisions from fallback reviews;
+live two-account checkout remains unverified.

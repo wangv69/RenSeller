@@ -133,3 +133,11 @@ docker compose --env-file .env.local --profile moderation up -d --build --no-dep
 
 The worker polls immediately and then every 60 seconds. Check worker logs and
 the moderation queue; schema installation alone does not prove a live LLM review.
+
+Runtime check on November 30: after the user created the dedicated login and
+saved its password locally, a TLS connection succeeded and verified inherited
+reviewer-role, queue and review-function permissions. The local moderation worker
+was then started and its first batch logged `Reviewed 7 listings.` This count
+includes both approvals and referrals for administrator review; it does not by
+itself establish that every provider request succeeded. Credentials remain in
+the ignored root `.env.local` and are not included in Git.
