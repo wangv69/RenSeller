@@ -4,6 +4,7 @@ import FeedbackNotice from '../../components/FeedbackNotice'
 export default function PurchaseDialog({
   listing,
   balance,
+  fakeMoneyEnabled,
   busy,
   error,
   onConfirm,
@@ -11,6 +12,7 @@ export default function PurchaseDialog({
 }: {
   listing: Listing
   balance: number
+  fakeMoneyEnabled: boolean | null | undefined
   busy: boolean
   error: string | null
   onConfirm: () => void
@@ -24,27 +26,41 @@ export default function PurchaseDialog({
         aria-modal="true"
         aria-labelledby="purchase-title"
       >
-        <p className="eyebrow">FAKE MONEY TRANSACTION</p>
+        {fakeMoneyEnabled === true && <p className="eyebrow">FAKE MONEY TRANSACTION</p>}
         <h2 id="purchase-title">Confirm purchase</h2>
         <p>{listing.title}</p>
         <div className="transaction-summary">
           <span>
             Price <strong>{listing.price}</strong>
           </span>
-          <span>
-            Current balance <strong>${balance.toFixed(2)}</strong>
-          </span>
-          <span>
-            Balance after purchase{' '}
-            <strong>${Math.max(0, balance - Number(listing.price.slice(1))).toFixed(2)}</strong>
-          </span>
+          {fakeMoneyEnabled === true && (
+            <>
+              <span>
+                Current balance <strong>${balance.toFixed(2)}</strong>
+              </span>
+              <span>
+                Balance after purchase{' '}
+                <strong>${Math.max(0, balance - Number(listing.price.slice(1))).toFixed(2)}</strong>
+              </span>
+            </>
+          )}
         </div>
+        {fakeMoneyEnabled === false && (
+          <p>Arrange pickup in Messages and pay in person. Confirm receipt after pickup.</p>
+        )}
+        {fakeMoneyEnabled === null && <p>Checkout is unavailable. Reload the page to try again.</p>}
+        {fakeMoneyEnabled === undefined && <p role="status">Loading payment settings…</p>}
         {error && <FeedbackNotice kind="error">{error}</FeedbackNotice>}
         <div className="modal-actions">
           <button className="cancel-button" type="button" disabled={busy} onClick={onClose}>
             Cancel
           </button>
-          <button className="sell-button" type="button" disabled={busy} onClick={onConfirm}>
+          <button
+            className="sell-button"
+            type="button"
+            disabled={busy || typeof fakeMoneyEnabled !== 'boolean'}
+            onClick={onConfirm}
+          >
             {busy ? 'Purchasing…' : 'Confirm purchase'}
           </button>
         </div>

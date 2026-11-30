@@ -261,3 +261,67 @@ offline send and retry after reconnecting. A third account must not be able to
 read the conversation through the API, and an insert with another user's sender
 ID must be rejected by row-level security. SQL Editor runs as an administrator
 and therefore does not test browser access restrictions.
+
+### Marketplace payments
+
+Apply `supabase/migrations/202611290001_fake_money_setting.sql` after the fake
+wallet migration and deploy the matching frontend. New purchases default to
+in-person payment. Checkout reserves the listing and messages the seller so
+the buyer and seller can arrange pickup and payment. The buyer confirms receipt
+from **Profile → Purchase & listing history**.
+
+Apply `supabase/migrations/202611300001_fake_money_account_group.sql` to use the
+existing Supabase account groups for payment settings. Users whose
+`account_group` is `admin` (stored in Supabase Auth as `app_metadata.group`)
+can toggle **Fake money** under **Profile → Marketplace payments**. Sign in
+again after a group change to refresh the profile controls. The setting applies
+marketplace-wide to all new orders. Pending orders continue with the payment
+mode they started with.
+
+### Draft a listing from a photo
+
+Sign in and open **Sell an item**. Choose a photo or use **Take photo** on a
+phone, then select **Fill from photo**. The AI suggests a title, category and
+visible condition where it has enough information. You can edit all fields
+before posting. Larger supported photos are resized in the browser. If your
+browser cannot open a HEIC photo, export it as JPEG and try again.
+
+The price suggestion uses the median listed price of at least two visible
+RenSeller listings marked sold that match the item type and category. It uses
+the marketplace data available to the signed-in user. RenSeller does not
+record the amount actually exchanged in person. With too few matches, enter
+your own price.
+
+#### Run locally
+
+Copy `.env.example` to `.env.local` at the repository root. Set `SUPABASE_URL` and
+`OPENROUTER_API_KEY`, and configure the frontend Supabase URL and publishable
+key in `frontend/.env.local` as described above. Keep the AI key in the backend
+environment. `OPENROUTER_VISION_MODEL` defaults to
+`google/gemini-3-flash-preview`. Any replacement must support image inputs and
+structured outputs. If OpenRouter is unset, photo drafts use
+`ANTHROPIC_API_KEY` and `ANTHROPIC_MODEL` when configured.
+
+```sh
+docker compose --env-file .env.local up --build -d
+```
+
+Open `http://localhost:8080`. For Vite development, start the API on port 8000
+with `python -m uvicorn app.main:app --app-dir backend --env-file .env.local`, then
+start Vite. Its development proxy forwards `/api/` to FastAPI.
+
+#### Put it online
+
+Run the Docker Compose stack on a cloud host with a public domain and HTTPS.
+Terminate TLS at a reverse proxy and point it at the frontend's loopback-bound
+port 8080. The frontend forwards `/api/` to the private backend. Configure the
+outer proxy to accept requests up to 6 MiB for photo and multipart schedule uploads.
+Add the HTTPS origin and
+`/?recovery=1` URL to the project's Supabase Auth configuration, and verify that
+the project uses the JWT signing configuration required by the backend.
+Set the OpenRouter key in the host's backend environment or secret store.
+
+Before sharing the URL, test sign-in, camera capture and gallery upload from
+Safari on iPhone and Chrome on Android, then verify that a posted listing
+appears in another session. Use a staging Supabase project with synthetic
+listings to verify the price suggestion when comparable sales exist.

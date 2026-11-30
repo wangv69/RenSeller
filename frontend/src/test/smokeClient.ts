@@ -61,6 +61,7 @@ export function resetSmokeClient(group = 'admin') {
     listing_favorites: [],
     purchases: [],
     fake_wallets: [{ user_id: student.id, balance: 500 }],
+    marketplace_settings: [{ fake_money_enabled: true }],
     marketplace_transactions: [],
     seller_ratings: [],
   }

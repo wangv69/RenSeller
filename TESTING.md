@@ -189,6 +189,7 @@ These isolated containers copy source into temporary working directories, instal
 - Auth: sessions, sign-in, sign-up, RPI domain validation, metadata, duplicate accounts, password mismatches, reset email/redirects, expired recovery links, password updates, recovery events, network/service errors, sign-out, subscription cleanup
 - Messages: existing-conversation inbox, name search for registered students, no-match results, selecting a recipient without sending, incoming conversations and latest-message ordering, member directory empty/error states, conversation isolation, suggestions, send/keyboard behavior, saved drafts, retry IDs, ambiguous insert confirmation, history errors, pagination, realtime callbacks, reconnect status, focus refresh, subscription cleanup
 - Supabase client: configured and unconfigured initialization
+- Photo drafts: authenticated image submission, upload limits, provider errors, editable fields, comparable prices, photo replacement, and canceled requests
 - Backend: all current routes, database success/failure, readiness, connection setup, authentication configuration, JWT failures and validation parameters, RPI email enforcement, profile fallback, JWKS caching
 
 GitHub Actions runs frontend coverage, lint, build, and backend coverage on pushes and pull requests. Coverage gates are frontend 85% lines, 80% statements/branches, 75% functions; backend 100% statements/branches. These are initial minimums, not a definition of sufficient testing. Do not lower them; raise them as missing cases gain tests.
@@ -400,3 +401,18 @@ while navigating home, Profile and all three admin pages through the header.
 The browser navigation checks also assert that no footer is rendered. Final
 validation passes 303 frontend tests and 302 backend tests on host/Docker, plus
 all 40 desktop/mobile browser checks, lint, build and formatting.
+Photo-draft unit tests use synthetic inputs and mock AI providers. A phone-sized
+browser smoke test can verify scrolling, file selection and editing with mock
+services. Test the native camera picker, HEIC decoding and a live provider request
+separately on staging.
+
+The merge regression tests first reproduced the missing photo controls,
+missing group-admin toggle, and checkout that stayed on demo terms after
+the payment setting changed. The combined PostgreSQL fixture exercises
+both the payment RPCs and the moderation restriction on reservations.
+
+Before implementation, the photo endpoint tests returned 404, the form had no
+camera or gallery controls for drafting, and a 320 px headless-browser check
+found that the dialog extended beyond the viewport. The replacement and resize
+regression tests then reproduced stale suggested fields and early posting while
+a large photo was being selected.

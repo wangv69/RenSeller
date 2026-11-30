@@ -1,5 +1,5 @@
 import FeedbackNotice from './components/FeedbackNotice'
-import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useEffect, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
 import { supabase } from './lib/supabase'
 import './Profile.css'
 import type { Purchase, PendingTransaction, SavedListing } from './features/profiles/types'
@@ -15,7 +15,8 @@ type ProfileProps = {
   onToggleSaved: (id: number) => void
   onDeleteListing?: (listing: SavedListing) => void
   purchases?: Purchase[]
-  walletBalance?: number
+  walletBalance?: number | null
+  marketplaceSettings?: ReactNode
   pendingTransactions?: PendingTransaction[]
   onConfirmReceived?: (transactionId: string) => void
   onCancelPurchase?: (transactionId: string) => void
@@ -59,6 +60,7 @@ export default function Profile({
   onDeleteListing,
   purchases = [],
   walletBalance = 500,
+  marketplaceSettings,
   pendingTransactions = [],
   onConfirmReceived,
   onCancelPurchase,
@@ -247,6 +249,7 @@ export default function Profile({
         </aside>
 
         <div className="profile-content">
+          {marketplaceSettings}
           {feedback && (
             <FeedbackNotice kind={feedback.type} role="status">
               {feedback.message}
