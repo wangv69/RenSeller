@@ -15,8 +15,10 @@ const accounts = [
   { user_id: 'smoke-student', email: 'admin@rpi.edu', account_group: 'admin', eligible: true },
 ]
 let standingAttempts = 0
+let settingsReads = 0
+let purchaseAttempts = 0
 
-function result(data: unknown, error: { message: string } | null = null) {
+function result(data: unknown, error: { message: string; code?: string } | null = null) {
   const promise = Promise.resolve({ data, error })
   const request = { abortSignal: () => request, then: promise.then.bind(promise) }
   return request
@@ -25,6 +27,24 @@ function result(data: unknown, error: { message: string } | null = null) {
 export const supabase = {
   ...smokeClient,
   from(table: string) {
+    if (table === 'marketplace_settings' && parameters.has('mode')) {
+      const request = {
+        select: () => request,
+        eq: () => request,
+        maybeSingle: async () => {
+          const read = settingsReads++
+          const mode = parameters.get('mode')
+          if (mode === 'loading') return new Promise(() => {})
+          if (mode === 'error' || (mode === 'retry' && read === 0))
+            return { data: null, error: { message: 'Synthetic settings read failure' } }
+          return {
+            data: { fake_money_enabled: mode === 'demo' || (mode === 'changing' && read === 0) },
+            error: null,
+          }
+        },
+      }
+      return request
+    }
     if (table === 'listings' && parameters.get('view') === 'moderation') {
       const request = {
         select: () => request,
@@ -52,6 +72,18 @@ export const supabase = {
     return smokeClient.from(table)
   },
   rpc(name: string, args: Record<string, unknown>) {
+    if (name === 'start_purchase') {
+      if (typeof args.p_fake_money_enabled !== 'boolean')
+        return result(null, {
+          code: 'PGRST202',
+          message: 'Expected the two-argument purchasing function',
+        })
+      if (parameters.get('mode') === 'changing' && purchaseAttempts++ === 0)
+        return result(null, {
+          code: 'PT409',
+          message: 'Payment mode changed. Review the updated terms and confirm again.',
+        })
+    }
     if (name === 'list_user_reports')
       return new URLSearchParams(window.location.search).get('reports') === 'error'
         ? result(null, {

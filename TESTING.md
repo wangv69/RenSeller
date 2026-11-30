@@ -400,3 +400,27 @@ while navigating home, Profile and all three admin pages through the header.
 The browser navigation checks also assert that no footer is rendered. Final
 validation passes 303 frontend tests and 302 backend tests on host/Docker, plus
 all 40 desktop/mobile browser checks, lint, build and formatting.
+
+### Installed purchasing RPC compatibility
+
+Hosted metadata supplied by the user showed the team's two-argument purchase
+function and payment setting already installed. Focused regressions first failed
+because checkout still sent one argument, allowed purchases with unknown settings,
+showed wallet deductions for pickup, and claimed a wallet refund for a pickup
+cancellation. A profile regression reproduced the inability to hide the wallet;
+further dialog cases reproduced duplicate errors and misleading loading terms.
+
+Checkout now reads the protected singleton setting, passes its boolean to the
+existing RPC, blocks unknown/failed settings, supports retry, and reloads changed
+terms on PT409 without automatically buying again. Transaction-specific funding
+determines cancellation text. Pickup hides the demo wallet in Profile.
+
+All 319 frontend tests pass with coverage on host/Docker, plus lint, build,
+formatting and dependency installation. Host coverage is 97.52% lines, 95.21%
+statements, 94.98% functions and 89.19% branches. Existing uncovered guards remain
+included. The 48 synthetic desktop/mobile browser cases include both payment
+modes, a failed settings read/retry and a mode change requiring reconfirmation;
+checkout screenshots were reviewed. Both backend suites retain 302 passing tests
+with 100% statement/branch coverage. No purchasing SQL or backend behavior changed.
+These checks do not establish live hosted two-account checkout or a live provider
+review; those are deployment checks after the user's SQL/configuration steps.

@@ -9,7 +9,7 @@ type Props = {
   image: string
   group: 'user' | 'admin' | null
   rating?: { average: number; count: number }
-  balance: number
+  balance: number | null
   onImageChange: (event: ChangeEvent<HTMLInputElement>) => void
 }
 
@@ -45,10 +45,12 @@ export default function AccountOverview({
         )}
       </div>
       <div className="profile-account-summary">
-        <p className="profile-wallet">
-          <span className="wallet-label">Demo wallet balance</span>
-          <strong>${balance.toFixed(2).replace(/\.00$/, '')}</strong>
-        </p>
+        {balance !== null && (
+          <p className="profile-wallet">
+            <span className="wallet-label">Demo wallet balance</span>
+            <strong>${balance.toFixed(2).replace(/\.00$/, '')}</strong>
+          </p>
+        )}
         {userId && <AccountStanding key={userId} targetId={userId} />}
       </div>
     </section>

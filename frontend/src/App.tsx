@@ -285,7 +285,7 @@ function App() {
               if (original) setSelectedListing(original)
             }}
             purchases={account.purchases}
-            walletBalance={account.walletBalance}
+            walletBalance={account.fakeMoneyEnabled === true ? account.walletBalance : null}
             pendingTransactions={account.pendingTransactions}
             onConfirmReceived={account.confirmReceived}
             onCancelPurchase={account.cancelPurchase}
@@ -343,6 +343,9 @@ function App() {
           balance={account.walletBalance}
           busy={account.busy}
           error={account.error}
+          fakeMoneyEnabled={account.fakeMoneyEnabled}
+          paymentNotice={account.paymentNotice}
+          onRetryMode={account.refreshCheckout}
           onClose={() => setPurchaseListing(null)}
           onConfirm={confirmPurchase}
         />

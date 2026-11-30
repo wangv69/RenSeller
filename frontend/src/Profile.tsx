@@ -15,7 +15,7 @@ type ProfileProps = {
   onToggleSaved: (id: number) => void
   onDeleteListing?: (listing: SavedListing) => void
   purchases?: Purchase[]
-  walletBalance?: number
+  walletBalance?: number | null
   pendingTransactions?: PendingTransaction[]
   onConfirmReceived?: (transactionId: string) => void
   onCancelPurchase?: (transactionId: string) => void

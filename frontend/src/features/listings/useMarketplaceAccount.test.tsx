@@ -31,6 +31,7 @@ const rows: Record<string, unknown> = {
     },
   ],
   fake_wallets: { balance: 500 },
+  marketplace_settings: { fake_money_enabled: true },
   marketplace_transactions: [{ id: 8, listing_id: 1, seller_id: 'seller', amount: 12 }],
   seller_ratings: [
     { seller_id: 'seller', rating: 3 },
@@ -41,6 +42,150 @@ beforeEach(() => {
   vi.resetAllMocks()
   client.from.mockImplementation((table: string) => query({ data: rows[table], error: null }))
   client.rpc.mockResolvedValue({ data: null, error: null })
+})
+
+it.each([true, false])(
+  'passes the loaded payment mode to the installed purchase RPC (%s)',
+  async (enabled) => {
+    client.from.mockImplementation((table: string) =>
+      query({
+        data: table === 'marketplace_settings' ? { fake_money_enabled: enabled } : rows[table],
+        error: null,
+      }),
+    )
+    const { result } = renderHook(() => useMarketplaceAccount('buyer', [listing], reload))
+    await waitFor(() => expect(result.current.walletBalance).toBe(500))
+    await act(async () => {
+      await result.current.purchase(listing)
+    })
+    expect(client.rpc).toHaveBeenCalledWith('start_purchase', {
+      p_listing_id: 1,
+      p_fake_money_enabled: enabled,
+    })
+  },
+)
+
+it.each([null, {}, { fake_money_enabled: 'true' }])(
+  'blocks checkout when payment settings are missing or invalid (%j)',
+  async (data) => {
+    client.from.mockImplementation((table: string) =>
+      query({ data: table === 'marketplace_settings' ? data : rows[table], error: null }),
+    )
+    const { result } = renderHook(() => useMarketplaceAccount('buyer', [listing], reload))
+    await waitFor(() => expect(result.current.walletBalance).toBe(500))
+    await act(async () => {
+      await result.current.purchase(listing)
+    })
+    expect(client.rpc).not.toHaveBeenCalled()
+    expect(result.current.error).toMatch(/checkout settings/i)
+  },
+)
+
+it('blocks purchases while settings load and ignores them after sign-out', async () => {
+  let finish!: (value: unknown) => void
+  const settings = query(null)
+  settings.maybeSingle.mockReturnValue(
+    new Promise((resolve) => {
+      finish = resolve
+    }),
+  )
+  client.from.mockImplementation((table: string) =>
+    table === 'marketplace_settings' ? settings : query({ data: rows[table], error: null }),
+  )
+  const { result, rerender } = renderHook(
+    ({ id }) => useMarketplaceAccount(id, [listing], reload),
+    { initialProps: { id: 'buyer' as string | null } },
+  )
+  await act(async () => {
+    await result.current.purchase(listing)
+  })
+  expect(client.rpc).not.toHaveBeenCalled()
+  rerender({ id: null })
+  await act(async () => finish({ data: { fake_money_enabled: true }, error: null }))
+  expect(result.current.fakeMoneyEnabled).toBeUndefined()
+  expect(result.current.walletBalance).toBe(0)
+})
+
+it('reloads a changed payment mode and requires another confirmation', async () => {
+  let enabled = true
+  client.from.mockImplementation((table: string) =>
+    query({
+      data: table === 'marketplace_settings' ? { fake_money_enabled: enabled } : rows[table],
+      error: null,
+    }),
+  )
+  const { result } = renderHook(() => useMarketplaceAccount('buyer', [listing], reload))
+  await waitFor(() => expect(result.current.walletBalance).toBe(500))
+  enabled = false
+  client.rpc.mockResolvedValueOnce({
+    data: null,
+    error: {
+      code: 'PT409',
+      message: 'Payment mode changed. Review the updated terms and confirm again.',
+    },
+  })
+  await act(async () => {
+    expect(await result.current.purchase(listing)).toBe(false)
+  })
+  await waitFor(() => expect(result.current.fakeMoneyEnabled).toBe(false))
+  expect(client.rpc).toHaveBeenCalledTimes(1)
+  expect(result.current.paymentNotice).toMatch(/confirm again/i)
+  await act(async () => {
+    await result.current.purchase(listing)
+  })
+  expect(client.rpc).toHaveBeenLastCalledWith('start_purchase', {
+    p_listing_id: 1,
+    p_fake_money_enabled: false,
+  })
+})
+
+it('does not claim a wallet refund when canceling a pay-at-pickup transaction', async () => {
+  client.from.mockImplementation((table: string) =>
+    query({
+      data:
+        table === 'marketplace_transactions'
+          ? [{ id: 8, listing_id: 1, seller_id: 'seller', amount: 12, fake_money_used: false }]
+          : rows[table],
+      error: null,
+    }),
+  )
+  const { result } = renderHook(() => useMarketplaceAccount('buyer', [listing], reload))
+  await waitFor(() => expect(result.current.walletBalance).toBe(500))
+  await act(async () => {
+    await result.current.cancelPurchase('8')
+  })
+  expect(result.current.notice).toMatch(/no demo funds/i)
+  expect(result.current.notice).not.toMatch(/refunded/i)
+})
+
+it('recovers from a settings read failure through an explicit retry', async () => {
+  let failed = true
+  client.from.mockImplementation((table: string) =>
+    query(
+      table === 'marketplace_settings'
+        ? {
+            data: failed ? null : { fake_money_enabled: true },
+            error: failed ? { message: 'Settings unavailable' } : null,
+          }
+        : { data: rows[table], error: null },
+    ),
+  )
+  const { result } = renderHook(() => useMarketplaceAccount('buyer', [listing], reload))
+  await waitFor(() => expect(result.current.fakeMoneyEnabled).toBeNull())
+  await act(async () => {
+    await result.current.purchase(listing)
+  })
+  expect(client.rpc).not.toHaveBeenCalled()
+  failed = false
+  act(() => result.current.refreshCheckout())
+  await waitFor(() => expect(result.current.fakeMoneyEnabled).toBe(true))
+  await act(async () => {
+    await result.current.purchase(listing)
+  })
+  expect(client.rpc).toHaveBeenCalledWith('start_purchase', {
+    p_listing_id: 1,
+    p_fake_money_enabled: true,
+  })
 })
 
 it('restores saved items, sorted history, wallet, pending purchases and averaged ratings', async () => {
@@ -169,6 +314,8 @@ it('reports rejected account reads and thrown transaction failures', async () =>
   })
   const { result } = renderHook(() => useMarketplaceAccount('buyer', [], reload))
   expect(result.current.error).toMatch(/Unable to load/)
+  act(() => result.current.refreshCheckout())
+  await waitFor(() => expect(result.current.fakeMoneyEnabled).toBe(true))
   client.rpc.mockRejectedValueOnce(new Error('offline'))
   await act(async () => {
     await result.current.purchase(listing)

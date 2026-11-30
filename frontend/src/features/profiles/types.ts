@@ -15,6 +15,7 @@ export type PendingTransaction = {
   seller: string
   sellerId: string
   amount: string
+  fakeMoneyUsed?: boolean
 }
 
 export type SavedListing = Omit<Listing, 'sellerId'> & { sellerId?: string | null }

@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import App from './App'
+import { query } from './test/client'
 
 const {
   client,
@@ -183,6 +184,8 @@ beforeEach(() => {
     error: null,
   })
   client.from.mockImplementation((table: string) => {
+    if (table === 'marketplace_settings')
+      return query({ data: { fake_money_enabled: true }, error: null })
     if (table === 'listings') return listingsQuery
     if (table === 'fake_wallets') return walletQuery
     if (table === 'purchases') return purchaseQuery
@@ -410,7 +413,10 @@ it('opens transaction confirmation and confirms buying an item', async () => {
   expect(await screen.findByRole('heading', { name: 'Confirm purchase' })).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Confirm purchase' }))
   await waitFor(() =>
-    expect(client.rpc).toHaveBeenCalledWith('start_purchase', { p_listing_id: 2 }),
+    expect(client.rpc).toHaveBeenCalledWith('start_purchase', {
+      p_listing_id: 2,
+      p_fake_money_enabled: true,
+    }),
   )
   expect(await screen.findByText(/Purchase started/)).toBeInTheDocument()
 })

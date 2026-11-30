@@ -82,3 +82,54 @@ Keep changes tracked through the team's
 [migration workflow](https://supabase.com/docs/guides/deployment/database-migrations).
 The OpenRouter worker's database login and runtime setup are separate from these
 browser RPCs; adding the provider key does not install their schema.
+
+## Newer purchasing contract
+
+The user's November 30 metadata checks found the purchasing team's
+`start_purchase(bigint,boolean)` and `marketplace_settings` already installed.
+The one-argument `start_purchase(bigint)` was absent by design. The newer SQL
+comes from `feat/purchasing` at `5d1d0a8`; it is not replaced by this branch's
+moderation guard. Do not replay the older wallet migration to restore that RPC.
+
+Checkout now reads the singleton `fake_money_enabled` setting and sends both
+`p_listing_id` and `p_fake_money_enabled`. False means arrange pickup and pay in
+person; true means the demo wallet flow. Failed/unknown settings block
+confirmation. A `PT409` payment-mode change reloads the terms and requires another
+explicit confirmation instead of automatically retrying the purchase.
+
+The user reported successfully applying the reports, listing-agent and
+purchase-moderation migrations. The history table was absent, so this is not
+evidence that CLI migration history is reconciled. Capture/compare the existing
+manual schema before future bulk deployment, including the purchasing team's
+already-installed migration. Live two-account purchasing remains a separate
+verification step.
+
+## Reviewer connection
+
+Installing the reviewer SQL does not start the worker. Create a dedicated login
+in SQL Editor, replacing the password placeholder:
+
+```sql
+CREATE ROLE renseller_reviewer LOGIN PASSWORD 'REPLACE_WITH_A_NEW_STRONG_PASSWORD';
+GRANT listing_agent TO renseller_reviewer;
+GRANT CONNECT ON DATABASE postgres TO renseller_reviewer;
+```
+
+Use Connect > Session pooler and configure the ignored root `.env.local`:
+
+```dotenv
+MODERATION_DATABASE_URL=postgresql://renseller_reviewer.PROJECT_REF:URL_ENCODED_WORKER_PASSWORD@POOLER_HOST:5432/postgres?sslmode=require
+```
+
+The password belongs to this new database login. Match `SUPABASE_URL` to the
+frontend project and keep the OpenRouter key and connection string server-side.
+See [custom roles](https://supabase.com/docs/guides/database/postgres/roles) and
+[connection options](https://supabase.com/docs/guides/database/connecting-to-postgres).
+After valid credentials are supplied, start only the worker:
+
+```sh
+docker compose --env-file .env.local --profile moderation up -d --build --no-deps moderation-worker
+```
+
+The worker polls immediately and then every 60 seconds. Check worker logs and
+the moderation queue; schema installation alone does not prove a live LLM review.

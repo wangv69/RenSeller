@@ -121,15 +121,17 @@ const members = [
 beforeEach(() => {
   vi.resetAllMocks()
   client.from.mockImplementation((table: string) =>
-    [
-      'listing_favorites',
-      'purchases',
-      'fake_wallets',
-      'marketplace_transactions',
-      'seller_ratings',
-    ].includes(table)
-      ? query({ data: [], error: null })
-      : queries(table),
+    table === 'marketplace_settings'
+      ? query({ data: { fake_money_enabled: true }, error: null })
+      : [
+            'listing_favorites',
+            'purchases',
+            'fake_wallets',
+            'marketplace_transactions',
+            'seller_ratings',
+          ].includes(table)
+        ? query({ data: [], error: null })
+        : queries(table),
   )
   const channel = { on: vi.fn().mockReturnThis(), subscribe: vi.fn().mockReturnThis() }
   client.channel.mockReturnValue(channel)

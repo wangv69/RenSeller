@@ -35,6 +35,14 @@ beforeEach(() => {
   bucket.getPublicUrl.mockReturnValue({ data: { publicUrl: 'https://cdn.test/avatar.png' } })
 })
 
+it('hides the demo wallet when checkout uses pay at pickup', async () => {
+  render(
+    <Profile onBack={vi.fn()} onToggleSaved={vi.fn()} savedListings={[]} walletBalance={null} />,
+  )
+  await screen.findByRole('heading', { name: 'Profile' })
+  expect(screen.queryByText('Demo wallet balance')).not.toBeInTheDocument()
+})
+
 it('shows posted listings and excludes saved listings from history', async () => {
   const onDeleteListing = vi.fn()
   render(

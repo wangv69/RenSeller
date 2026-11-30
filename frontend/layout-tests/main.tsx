@@ -44,6 +44,7 @@ createRoot(document.getElementById('root')!).render(
           <Moderation onModerated={() => {}} />
         ) : query.get('view') === 'purchase' ? (
           <PurchaseDialog
+            fakeMoneyEnabled
             listing={listing}
             balance={500}
             busy={false}
