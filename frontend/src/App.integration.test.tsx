@@ -11,6 +11,25 @@ vi.mock('./lib/supabase', async () => {
 
 beforeEach(() => resetSmokeClient())
 
+it('omits the promotional footer and retains shared navigation across pages', async () => {
+  const user = userEvent.setup()
+  render(<App />)
+  await screen.findByRole('button', { name: 'Manage users' })
+  const home = screen.getByRole('link', { name: 'RenSeller home' })
+  expect(screen.queryByRole('contentinfo')).not.toBeInTheDocument()
+  expect(screen.queryByText('MADE FOR STUDENTS, BY STUDENTS.')).not.toBeInTheDocument()
+  for (const view of ['Profile', 'Manage users', 'Moderate listings', 'Review user reports']) {
+    if (view === 'Profile') {
+      await user.click(screen.getByRole('menuitem', { name: 'View profile' }))
+      await screen.findByRole('heading', { name: 'Profile' })
+    } else await user.click(screen.getByRole('button', { name: view }))
+    expect(screen.queryByRole('contentinfo')).not.toBeInTheDocument()
+    expect(home).toBeInTheDocument()
+    await user.click(home)
+    await screen.findByRole('heading', { name: 'Freshly listed' })
+  }
+})
+
 it.each(['Manage users', 'Moderate listings', 'Review user reports'])(
   'opens Profile directly from %s even when the URL already points to Profile',
   async (view) => {

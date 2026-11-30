@@ -323,16 +323,6 @@ function App() {
         />
       )}
 
-      <footer className="site-footer">
-        <div className="page-width">
-          <span className="wordmark small">
-            <span>REN</span>SELLER
-          </span>
-          <span>MADE FOR STUDENTS, BY STUDENTS.</span>
-          <span>© 2026 RENSELLER</span>
-        </div>
-      </footer>
-
       {selectedListing && !purchaseListing && (
         <ListingDetails
           listing={selectedListing}

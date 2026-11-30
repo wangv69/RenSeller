@@ -21,6 +21,7 @@ test('uses the brand for home navigation across account, seller and admin pages'
 }) => {
   await page.goto('/layout-tests/index.html?view=app')
   const header = page.getByRole('banner')
+  await expect(page.getByRole('contentinfo')).toHaveCount(0)
   await expect(
     header.getByRole('button', { name: 'Review user reports', exact: true }),
   ).toBeVisible()

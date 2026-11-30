@@ -390,3 +390,13 @@ See [the November 30 style audit](docs/UI_STYLE_AUDIT_2026-11-30.md) for the pag
 reviewed, observed failing geometry tests, consistent form/action styles and
 conversation-report alignment checks. The browser suite now has 40 cases across
 desktop/mobile; frontend/backend suites retain 302 tests each on host/Docker.
+
+### Shared footer removal
+
+Removed the promotional footer, duplicate logo and copyright strip from the
+shared app shell, along with its unused desktop/mobile styles. A focused
+integration regression failed on the existing footer before removal, then passed
+while navigating home, Profile and all three admin pages through the header.
+The browser navigation checks also assert that no footer is rendered. Final
+validation passes 303 frontend tests and 302 backend tests on host/Docker, plus
+all 40 desktop/mobile browser checks, lint, build and formatting.
