@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { supabase } from '../../lib/supabase'
-import { categories } from './listing'
+import { listingCategories } from './listing'
 
 type SellListingFormProps = {
   isOpen: boolean
@@ -11,7 +11,7 @@ type SellListingFormProps = {
 export default function SellListingForm({ isOpen, onClose, onCreated }: SellListingFormProps) {
   const [newTitle, setNewTitle] = useState('')
   const [newPrice, setNewPrice] = useState('')
-  const [newCategory, setNewCategory] = useState('Textbooks')
+  const [newCategories, setNewCategories] = useState<string[]>(['Textbooks'])
   const [newCondition, setNewCondition] = useState('Good condition')
   const [saving, setSaving] = useState(false)
   const submitting = useRef(false)
@@ -24,6 +24,14 @@ export default function SellListingForm({ isOpen, onClose, onCreated }: SellList
     if (!imagePreview) return
     return () => URL.revokeObjectURL(imagePreview)
   }, [imagePreview])
+
+  function toggleCategory(category: string) {
+    setNewCategories((current) =>
+      current.includes(category)
+        ? current.filter((value) => value !== category)
+        : [...current, category],
+    )
+  }
 
   function handleImageChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0] ?? null
@@ -58,6 +66,14 @@ export default function SellListingForm({ isOpen, onClose, onCreated }: SellList
       return
     }
 
+    const chosenCategories = listingCategories.filter((category) =>
+      newCategories.includes(category),
+    )
+    if (!chosenCategories.length) {
+      setFormError('Choose at least one category.')
+      return
+    }
+
     submitting.current = true
     setSaving(true)
     try {
@@ -85,7 +101,7 @@ export default function SellListingForm({ isOpen, onClose, onCreated }: SellList
         .insert({
           name: newTitle.trim(),
           price,
-          category: newCategory,
+          category: chosenCategories,
           condition: newCondition,
           seller_id: userData.user.id,
           image_path: imagePath,
@@ -107,6 +123,8 @@ export default function SellListingForm({ isOpen, onClose, onCreated }: SellList
       onCreated()
       setNewTitle('')
       setNewPrice('')
+      setNewCategories(['Textbooks'])
+      setNewCondition('Good condition')
       setNewImage(null)
       onClose()
     } catch {
@@ -172,22 +190,25 @@ export default function SellListingForm({ isOpen, onClose, onCreated }: SellList
             inputMode="decimal"
           />
         </label>
-        <label>
-          Category
-          <select
-            disabled={saving}
-            value={newCategory}
-            onChange={(e) => setNewCategory(e.target.value)}
-          >
-            {categories
-              .filter((c) => c !== 'All listings')
-              .map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-          </select>
-        </label>
+        <fieldset disabled={saving} className="listing-category-picker">
+          <legend>Categories</legend>
+          <p>Choose one or more categories.</p>
+          <div className="category-scroller">
+            {listingCategories.map((category) => (
+              <button
+                key={category}
+                type="button"
+                className={
+                  newCategories.includes(category) ? 'category-chip active' : 'category-chip'
+                }
+                aria-pressed={newCategories.includes(category)}
+                onClick={() => toggleCategory(category)}
+              >
+                {category}
+              </button>
+            ))}
+          </div>
+        </fieldset>
         <label>
           Condition
           <select

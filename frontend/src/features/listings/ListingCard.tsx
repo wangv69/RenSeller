@@ -44,7 +44,7 @@ export default function ListingCard({
           <strong>{listing.price}</strong>
         </div>
         <p className="listing-meta">
-          RPI campus <span>·</span> {listing.category}
+          RPI campus <span>·</span> {listing.category.join(', ')}
         </p>
         <p className="seller-line">
           <span className="avatar">{listing.seller[0]}</span> Listed by {listing.seller}

@@ -2,10 +2,10 @@ import { supabase } from '../../lib/supabase'
 
 export type Listing = {
   id: number
-  sellerId: string
+  sellerId: string | null
   title: string
   price: string
-  category: string
+  category: string[]
   image: string
   condition: string
   seller: string
@@ -20,13 +20,44 @@ export const categories = [
   'Tickets',
 ]
 
+export const listingCategories = categories.filter((category) => category !== 'All listings')
+
+export function normalizeCategories(value: unknown): string[] {
+  let entries: unknown[] = []
+  if (Array.isArray(value)) entries = value
+  else if (typeof value === 'string' && value.trim()) {
+    const text = value.trim()
+    if (text.startsWith('[')) {
+      try {
+        const parsed: unknown = JSON.parse(text)
+        if (Array.isArray(parsed)) entries = parsed
+      } catch {
+        return []
+      }
+    } else if (text.startsWith('{') && text.endsWith('}')) {
+      entries = text
+        .slice(1, -1)
+        .split(',')
+        .map((category) => category.trim().replace(/^"|"$/g, ''))
+    } else entries = [text]
+  }
+  return [
+    ...new Set(
+      entries
+        .filter((entry): entry is string => typeof entry === 'string')
+        .map((entry) => entry.trim())
+        .filter(Boolean),
+    ),
+  ]
+}
+
 export type ListingRow = {
   id: number
-  seller_id: string
+  seller_id: string | null
   name: string
   price: number
-  category: string
-  condition: string
+  category: string[] | string | null
+  condition: string | null
   image_path: string | null
   sellerName?: string
 }
@@ -40,10 +71,10 @@ export function toListing(row: ListingRow): Listing {
       : PLACEHOLDER_IMAGE
   return {
     id: row.id,
-    sellerId: row.seller_id,
+    sellerId: row.seller_id ?? null,
     title: row.name,
     price: `$${Number(row.price).toFixed(2).replace(/\.00$/, '')}`,
-    category: row.category,
+    category: normalizeCategories(row.category),
     condition: row.condition ?? 'Good condition',
     image: imageUrl,
     seller: row.sellerName?.trim() || 'RPI student',

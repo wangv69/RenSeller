@@ -1,5 +1,18 @@
 # Development and testing rules
 
+## Structure and readability
+
+Keep `frontend/src/App.tsx` focused on navigation, session state, and wiring features together.
+Keep listing UI, loading, validation, and mutations in `frontend/src/features/listings/`;
+message UI and history handling belong in `frontend/src/features/messages/`.
+Reuse the shared listing types and category normalization instead of duplicating them in pages.
+Use separate components/hooks for substantial features, named handlers for nontrivial actions,
+and readable multiline JSX. Run `npm --prefix frontend run format:check` after frontend edits.
+When merging branches, preserve both sets of behaviors through tests and adapt incoming features
+to this structure rather than restoring large inline implementations in `App.tsx`.
+
+## Test-driven changes
+
 Use strict test-driven development for every behavior change in this repository.
 
 1. RED: Write a focused test for the requested behavior or bug before editing production code. Run it and verify it fails for the intended reason.

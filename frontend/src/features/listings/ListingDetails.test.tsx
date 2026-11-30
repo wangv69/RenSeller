@@ -13,7 +13,7 @@ const listing = {
   sellerId: 'owner',
   title: 'My book',
   price: '$5',
-  category: 'Textbooks',
+  category: ['Textbooks'],
   image: 'book.png',
   condition: 'New',
   seller: 'Student',
@@ -32,10 +32,13 @@ beforeEach(() => {
   remove.mockResolvedValue({ error: null })
 })
 
-function details(currentUserId: string | null = 'owner') {
+function details(
+  currentUserId: string | null = 'owner',
+  sellerId: string | null = listing.sellerId,
+) {
   return render(
     <ListingDetails
-      listing={listing}
+      listing={{ ...listing, sellerId }}
       saved={false}
       canMessage={!!currentUserId}
       currentUserId={currentUserId}
@@ -70,6 +73,16 @@ it.each([null, 'someone-else'])('hides delete controls from non-owners (%s)', (i
   expect(screen.queryByRole('button', { name: 'Delete listing' })).not.toBeInTheDocument()
   expect(deleteRows).not.toHaveBeenCalled()
 })
+
+it.each([null, 'owner'])(
+  'keeps legacy listings without a seller readable without message or delete actions (%s)',
+  (identity) => {
+    details(identity, null)
+    expect(screen.getByRole('heading', { name: 'My book' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Delete listing' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Message seller/ })).toBeDisabled()
+  },
+)
 
 it.each(['service', 'network', 'missing'])(
   'keeps the listing after a %s failure and allows retry',

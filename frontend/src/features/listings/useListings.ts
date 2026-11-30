@@ -31,7 +31,9 @@ export function useListings() {
         }
 
         const rows = (result.data ?? []) as ListingRow[]
-        const sellerIds = [...new Set(rows.map((row) => row.seller_id))]
+        const sellerIds = [
+          ...new Set(rows.map((row) => row.seller_id).filter((id): id is string => !!id)),
+        ]
         // Seller names are optional; directory access must not hide public listings.
         let names = new Map<string, string>()
         try {
@@ -45,7 +47,14 @@ export function useListings() {
           // toListing supplies the public fallback when the directory is unavailable.
         }
         if (cancelled) return
-        setListings(rows.map((row) => toListing({ ...row, sellerName: names.get(row.seller_id) })))
+        setListings(
+          rows.map((row) =>
+            toListing({
+              ...row,
+              sellerName: row.seller_id ? names.get(row.seller_id) : undefined,
+            }),
+          ),
+        )
       } catch {
         if (!cancelled) setError('Unable to load listings. Please try again.')
       } finally {

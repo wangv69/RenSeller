@@ -51,7 +51,7 @@ export default function ListingDetails({
         <div className="listing-modal-content">
           <div className="listing-modal-heading">
             <div>
-              <p className="eyebrow">{listing.category}</p>
+              <p className="eyebrow">{listing.category.join(', ')}</p>
               <h2 id="listing-title">{listing.title}</h2>
             </div>
             <strong>{listing.price}</strong>
@@ -64,7 +64,7 @@ export default function ListingDetails({
             a question or arrange a convenient meeting time.
           </p>
           <div className="listing-modal-actions">
-            {currentUserId === listing.sellerId && (
+            {currentUserId && currentUserId === listing.sellerId && (
               <DeleteListingButton
                 key={`${listing.id}:${currentUserId}`}
                 listingId={listing.id}
@@ -82,8 +82,10 @@ export default function ListingDetails({
             <button
               className="sell-button"
               type="button"
-              onClick={() => onMessage(listing.sellerId)}
-              disabled={!canMessage}
+              onClick={() => {
+                if (listing.sellerId) onMessage(listing.sellerId)
+              }}
+              disabled={!canMessage || !listing.sellerId}
               title={
                 canMessage
                   ? 'Open your conversation with this seller'

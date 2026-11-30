@@ -580,6 +580,37 @@ h3 {
   padding: 12px;
   width: 100%;
 }
+
+.listing-category-picker {
+  border: 0;
+  margin: 16px 0 0;
+  min-width: 0;
+  padding: 0;
+}
+
+.listing-category-picker legend {
+  font-family: 'Roboto Condensed', sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.listing-category-picker p {
+  color: var(--muted);
+  font-size: 12px;
+  margin: 7px 0;
+}
+
+.listing-category-picker .category-scroller {
+  flex-wrap: wrap;
+  margin-top: 7px;
+  overflow: visible;
+}
+
+.category-chip:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
 .modal-actions {
   display: flex;
   gap: 10px;

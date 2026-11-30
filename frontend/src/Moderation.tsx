@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from './lib/supabase'
+import { normalizeCategories, type ListingRow } from './features/listings/listing'
 import './Moderation.css'
 
 type ListingStatus = 'pending' | 'approved' | 'rejected' | 'removed'
@@ -7,7 +8,7 @@ type ReviewListing = {
   id: number
   name: string
   price: number
-  category: string
+  category: ListingRow['category']
   condition: string | null
   seller_id: string
   image_path: string | null
@@ -166,7 +167,8 @@ export default function Moderation({ onBack, onModerated }: ModerationProps) {
               <div>
                 <h2>{listing.name}</h2>
                 <p>
-                  ${Number(listing.price).toFixed(2)} · {listing.category} ·{' '}
+                  ${Number(listing.price).toFixed(2)} ·{' '}
+                  {normalizeCategories(listing.category).join(', ')} ·{' '}
                   {listing.condition || 'Condition not provided'}
                 </p>
                 <p>Seller ID: {listing.seller_id}</p>

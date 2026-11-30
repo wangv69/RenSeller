@@ -24,6 +24,29 @@ row mapping, and loading live in `frontend/src/features/listings/`. Message hist
 handling, message merging, and the thread UI live in `frontend/src/features/messages/`.
 The backend database diagnostic route lives in `backend/app/api/diagnostics.py`.
 
+The merge of `origin/main` at `73da2bd` keeps multi-category selection and owner
+deletion in the extracted listing components. `listing.ts` is the shared model
+and category normalizer: it accepts native arrays, legacy single-category text,
+PostgreSQL array literals, and JSON array strings. Cards, details, saved listings,
+and moderation display the same category labels. Marketplace category buttons
+toggle independently; selling requires at least one selection and submits all
+selected categories in canonical order. Pending submissions still require admin
+approval. `App.tsx` remains focused on navigation and shared state.
+
+Regression tests failed before the merge adaptations for multi-category filtering,
+legacy category display/search, category validation/submission, saved/moderation
+labels, missing-seller actions, and directory lookups containing null seller IDs.
+The combined UI test follows submission through approval, filtering, saving, and
+owner deletion. The synthetic service implements deletion for this flow; it does
+not enforce RLS. `test_listing_categories.py` characterizes the same JSON payload
+against both text and text-array category columns in disposable PostgreSQL, with
+approval and cross-account reads, without changing the hosted schema.
+
+Browser automation was attempted for this merge but stopped because the computer
+use service could not determine the active browser URL safely. Browser layout and
+hosted Supabase behavior remain unverified; passing UI integration tests does not
+establish those results.
+
 Use `npm --prefix frontend run format` after editing frontend source, and
 `npm --prefix frontend run format:check` to check its formatting.
 

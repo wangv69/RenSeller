@@ -1,5 +1,6 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
 import { supabase } from './lib/supabase'
+import type { Listing } from './features/listings/listing'
 import './Profile.css'
 
 type ProfileProps = {
@@ -8,15 +9,7 @@ type ProfileProps = {
   onToggleSaved: (id: number) => void
 }
 
-type SavedListing = {
-  id: number
-  title: string
-  price: string
-  category: string
-  image: string
-  condition: string
-  seller: string
-}
+type SavedListing = Omit<Listing, 'sellerId'>
 
 type Feedback = {
   message: string
@@ -413,7 +406,8 @@ export default function Profile({ onBack, savedListings, onToggleSaved }: Profil
                       <div className="saved-listing-details">
                         <h3>{listing.title}</h3>
                         <p>
-                          {listing.category} · {listing.condition} · Listed by {listing.seller}
+                          {listing.category.join(', ')} · {listing.condition} · Listed by{' '}
+                          {listing.seller}
                         </p>
                         <strong>{listing.price}</strong>
                       </div>

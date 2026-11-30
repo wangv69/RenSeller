@@ -20,7 +20,7 @@ const saved = {
   id: 7,
   title: 'Desk lamp',
   price: '$5',
-  category: 'Electronics',
+  category: ['Electronics'],
   image: 'lamp.png',
   condition: 'Fair',
   seller: 'Test seller',
@@ -245,4 +245,10 @@ it('lists saved listings and removes one', async () => {
   expect(props.onToggleSaved).toHaveBeenCalledWith(7)
   fireEvent.click(screen.getByRole('button', { name: 'Information' }))
   expect(screen.getByLabelText('Full name')).toBeInTheDocument()
+})
+
+it('shows every category on a saved listing', async () => {
+  await renderProfile([{ ...saved, category: ['Electronics', 'Furniture'] }])
+  fireEvent.click(screen.getByRole('button', { name: /Saved listings/ }))
+  expect(screen.getByText(/Electronics, Furniture.*Fair.*Test seller/)).toBeInTheDocument()
 })

@@ -97,6 +97,24 @@ it('shows each listing username instead of the generic student label', async () 
   ).toBeInTheDocument()
 })
 
+it('keeps known seller names when another legacy listing has no seller', async () => {
+  const directory = query({ data: members, error: null })
+  directory.in.mockImplementation((_field: string, ids: unknown[]) =>
+    query({
+      data: ids.includes(null) ? null : members,
+      error: ids.includes(null) ? { message: 'Invalid seller ID' } : null,
+    }),
+  )
+  client.from.mockImplementation((table: string) =>
+    table === 'messaging_members'
+      ? directory
+      : query({ data: [{ ...rows[0], seller_id: null }, rows[1]], error: null }),
+  )
+  await start()
+  expect(screen.getByText('Listed by Lamp Seller')).toBeInTheDocument()
+  expect(screen.getByText('Listed by RPI student')).toBeInTheDocument()
+})
+
 it('removes a deleted owner listing from the marketplace and saved listings', async () => {
   client.from.mockImplementation((table: string) =>
     query({
@@ -139,6 +157,72 @@ it('renders prices, conditions, sellers and filters by category and search', asy
   expect(screen.getByText('No listings found')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Clear search' }))
   expect(screen.getByText('Calculus book')).toBeInTheDocument()
+})
+
+it('selects multiple marketplace categories, toggles one off, and resets all', async () => {
+  await start()
+  const textbooks = screen.getByRole('button', { name: 'Textbooks' })
+  const electronics = screen.getByRole('button', { name: 'Electronics' })
+  fireEvent.click(textbooks)
+  fireEvent.click(electronics)
+  expect(textbooks).toHaveAttribute('aria-pressed', 'true')
+  expect(electronics).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.getByText('Calculus book')).toBeInTheDocument()
+  expect(screen.getByText('Desk lamp')).toBeInTheDocument()
+  fireEvent.click(textbooks)
+  expect(textbooks).toHaveAttribute('aria-pressed', 'false')
+  expect(screen.queryByText('Calculus book')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'All listings' }))
+  expect(screen.getByText('Calculus book')).toBeInTheDocument()
+  expect(electronics).toHaveAttribute('aria-pressed', 'false')
+})
+
+it.each([
+  ['native array', ['Textbooks', 'Furniture']],
+  ['legacy array literal', '{Textbooks,Furniture}'],
+  ['legacy JSON array', '["Textbooks","Furniture"]'],
+])('displays and searches all categories from a %s listing', async (_format, category) => {
+  client.from.mockImplementation((table: string) =>
+    query({
+      data: table === 'messaging_members' ? members : [{ ...rows[0], category }],
+      error: null,
+    }),
+  )
+  await start()
+  expect(screen.getByText(/RPI campus.*Textbooks, Furniture/)).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Furniture' }))
+  expect(screen.getByText('Calculus book')).toBeInTheDocument()
+  fireEvent.change(screen.getByLabelText('Search listings'), { target: { value: 'furniture' } })
+  expect(screen.getByText('Calculus book')).toBeInTheDocument()
+  fireEvent.click(screen.getByText('Calculus book'))
+  expect(within(screen.getByRole('dialog')).getByText('Textbooks, Furniture')).toBeInTheDocument()
+})
+
+it('requires a selling category and submits multiple selections in canonical order for approval', async () => {
+  await sell()
+  const dialog = within(screen.getByRole('dialog'))
+  fireEvent.click(dialog.getByRole('button', { name: 'Textbooks' }))
+  fireEvent.click(dialog.getByRole('button', { name: 'Post listing' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('at least one category')
+  expect(client.auth.getUser).not.toHaveBeenCalled()
+  fireEvent.click(dialog.getByRole('button', { name: 'Furniture' }))
+  fireEvent.click(dialog.getByRole('button', { name: 'Electronics' }))
+  const insert = query({ data: { ...rows[0], id: 3 }, error: null })
+  client.from.mockReturnValue(insert)
+  fireEvent.click(dialog.getByRole('button', { name: 'Post listing' }))
+  expect(await screen.findByRole('status')).toHaveTextContent('submitted for admin approval')
+  expect(insert.insert).toHaveBeenCalledWith(
+    expect.objectContaining({ category: ['Electronics', 'Furniture'] }),
+  )
+  expect(screen.queryByText('New book')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: /Sell an item/ }))
+  expect(
+    within(screen.getByRole('dialog')).getByRole('button', { name: 'Textbooks' }),
+  ).toHaveAttribute('aria-pressed', 'true')
+  expect(
+    within(screen.getByRole('dialog')).getByRole('button', { name: 'Furniture' }),
+  ).toHaveAttribute('aria-pressed', 'false')
+  expect(screen.getByLabelText('Condition')).toHaveValue('Good condition')
 })
 it('toggles favorites without opening details and supports keyboard details', async () => {
   await start()
@@ -197,11 +281,14 @@ it('opens messages for a session and closes them on sign out', async () => {
   expect(screen.queryByText('Test close messages')).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Messages' })).not.toBeInTheDocument()
 })
-it('changes category and condition and cancels the selling form', async () => {
+it('changes categories and condition and cancels the selling form', async () => {
   await sell()
-  fireEvent.change(screen.getByLabelText('Category'), { target: { value: 'Furniture' } })
+  const dialog = within(screen.getByRole('dialog'))
+  fireEvent.click(dialog.getByRole('button', { name: 'Furniture' }))
+  fireEvent.click(dialog.getByRole('button', { name: 'Textbooks' }))
   fireEvent.change(screen.getByLabelText('Condition'), { target: { value: 'Fair' } })
-  expect(screen.getByLabelText('Category')).toHaveValue('Furniture')
+  expect(dialog.getByRole('button', { name: 'Furniture' })).toHaveAttribute('aria-pressed', 'true')
+  expect(dialog.getByRole('button', { name: 'Textbooks' })).toHaveAttribute('aria-pressed', 'false')
   expect(screen.getByLabelText('Condition')).toHaveValue('Fair')
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -222,7 +309,7 @@ it('submits a listing for approval without publishing it immediately', async () 
   expect(insert.insert).toHaveBeenCalledWith({
     name: 'New book',
     price: 15,
-    category: 'Textbooks',
+    category: ['Textbooks'],
     condition: 'Good condition',
     seller_id: 'self',
     image_path: null,

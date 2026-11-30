@@ -25,16 +25,29 @@ export default function Marketplace({
   onToggleFavorite,
   onRetry,
 }: MarketplaceProps) {
-  const [activeCategory, setActiveCategory] = useState('All listings')
+  const [activeCategories, setActiveCategories] = useState<string[]>([])
   const [showFilters, setShowFilters] = useState(false)
   const [condition, setCondition] = useState('All conditions')
   const [sort, setSort] = useState('newest')
 
+  function toggleCategory(category: string) {
+    if (category === 'All listings') {
+      setActiveCategories([])
+      return
+    }
+    setActiveCategories((current) =>
+      current.includes(category)
+        ? current.filter((value) => value !== category)
+        : [...current, category],
+    )
+  }
+
   const visibleListings = listings
     .filter((listing) => {
       const matchesCategory =
-        activeCategory === 'All listings' || listing.category === activeCategory
-      const searchText = `${listing.title} ${listing.category}`.toLowerCase()
+        activeCategories.length === 0 ||
+        listing.category.some((category) => activeCategories.includes(category))
+      const searchText = `${listing.title} ${listing.category.join(' ')}`.toLowerCase()
       return (
         matchesCategory &&
         searchText.includes(search.toLowerCase()) &&
@@ -80,7 +93,7 @@ export default function Marketplace({
             className="view-all"
             type="button"
             onClick={() => {
-              setActiveCategory('All listings')
+              setActiveCategories([])
               onSearchChange('')
               setCondition('All conditions')
               setSort('newest')
@@ -90,16 +103,23 @@ export default function Marketplace({
           </button>
         </div>
         <div className="category-scroller">
-          {categories.map((category) => (
-            <button
-              key={category}
-              type="button"
-              className={activeCategory === category ? 'category-chip active' : 'category-chip'}
-              onClick={() => setActiveCategory(category)}
-            >
-              {category}
-            </button>
-          ))}
+          {categories.map((category) => {
+            const selected =
+              category === 'All listings'
+                ? activeCategories.length === 0
+                : activeCategories.includes(category)
+            return (
+              <button
+                key={category}
+                type="button"
+                className={selected ? 'category-chip active' : 'category-chip'}
+                aria-pressed={selected}
+                onClick={() => toggleCategory(category)}
+              >
+                {category}
+              </button>
+            )
+          })}
         </div>
       </section>
 

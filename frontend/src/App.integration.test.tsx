@@ -11,6 +11,47 @@ vi.mock('./lib/supabase', async () => {
 
 beforeEach(() => resetSmokeClient())
 
+it('keeps multi-category submission, approval, saved listings, and owner deletion connected', async () => {
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(await screen.findByRole('button', { name: /Sell an item/ }, { timeout: 5000 }))
+  await user.type(screen.getByLabelText('Item title'), 'Demo multi-category bundle')
+  await user.type(screen.getByLabelText('Price'), '10')
+  const form = within(screen.getByRole('dialog'))
+  await user.click(form.getByRole('button', { name: 'Furniture' }))
+  await user.click(form.getByRole('button', { name: 'Electronics' }))
+  await user.click(form.getByRole('button', { name: 'Textbooks' }))
+  await user.click(form.getByRole('button', { name: 'Post listing' }))
+  await screen.findByText(/submitted for admin approval/)
+  expect(
+    screen.queryByRole('heading', { name: 'Demo multi-category bundle' }),
+  ).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Moderate listings' }))
+  expect(await screen.findByText(/Electronics, Furniture/)).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Review Demo multi-category bundle' }))
+  await user.type(screen.getByLabelText('Moderation reason'), 'Reviewed bundle')
+  await user.click(screen.getByRole('button', { name: 'Approve' }))
+  await user.click(screen.getByRole('button', { name: 'Confirm approve' }))
+  await screen.findByText(/Listing updated/)
+  await user.click(screen.getByRole('button', { name: 'Back to listings' }))
+  const heading = await screen.findByRole('heading', { name: 'Demo multi-category bundle' })
+  const card = within(heading.closest('article')!)
+  await user.click(screen.getByRole('button', { name: 'Furniture' }))
+  expect(card.getByText(/Electronics, Furniture/)).toBeInTheDocument()
+  await user.click(card.getByRole('button', { name: 'Save listing' }))
+  await user.click(heading)
+  await user.click(screen.getByRole('button', { name: 'Delete listing' }))
+  await user.click(screen.getByRole('button', { name: 'Yes, delete it' }))
+  await screen.findByText('Listing deleted.')
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(
+    screen.queryByRole('heading', { name: 'Demo multi-category bundle' }),
+  ).not.toBeInTheDocument()
+  await user.click(screen.getByRole('menuitem', { name: 'View profile' }))
+  await user.click(await screen.findByRole('button', { name: /Saved listings/ }))
+  expect(screen.getByText('No saved listings yet')).toBeInTheDocument()
+}, 15000)
+
 it('connects listing details to real messaging, sends a draft, and signs out', async () => {
   const user = userEvent.setup()
   render(<App />)

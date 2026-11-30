@@ -68,13 +68,19 @@ function emit(event: string) {
 function query(table: string) {
   let filter: (row: Row) => boolean = () => true
   let inserted: Row | null = null
+  let deleting = false
   let start = 0
   let end = Infinity
   function result(): Result {
     const rows = inserted ? [inserted] : (tables[table] ?? []).filter(filter).slice(start, end)
+    if (deleting) tables[table] = tables[table].filter((row) => !rows.includes(row))
     return { data: rows, error: null }
   }
   const chain = {
+    delete: () => {
+      deleting = true
+      return chain
+    },
     select: () => chain,
     order: () => chain,
     or: () => chain,

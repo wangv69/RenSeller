@@ -26,6 +26,16 @@ beforeEach(() => {
   })
 })
 
+it('shows all categories when reviewing a multi-category listing', async () => {
+  client.from.mockReturnValue(
+    query({ data: [{ ...row, category: ['Textbooks', 'Furniture'] }], error: null }),
+  )
+  render(<Moderation onBack={vi.fn()} onModerated={vi.fn()} />)
+  expect(await screen.findByText(/Textbooks, Furniture/)).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Review Review this book' }))
+  expect(screen.getByRole('heading', { name: 'Review this book', level: 2 })).toBeInTheDocument()
+})
+
 it('loads pending listings with review details and switches status filters', async () => {
   const request = query({ data: [row], error: null })
   client.from.mockReturnValue(request)
