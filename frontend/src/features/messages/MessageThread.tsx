@@ -1,5 +1,6 @@
 import type { FormEvent, RefObject } from 'react'
 import type { Member, Message } from './types'
+import ReportUserButton from '../reports/ReportUserButton'
 
 const suggestions = [
   'Is this still available?',
@@ -45,6 +46,7 @@ export default function MessageThread({
           <p>Registered student · RPI campus</p>
         </div>
       </header>
+      <ReportUserButton key={member.id} userId={userId} targetId={member.id} />
       <div
         className="chat-history"
         role="log"

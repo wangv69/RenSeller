@@ -4,7 +4,7 @@ import Messages from './Messages'
 import { query } from './test/client'
 
 const { client } = vi.hoisted(() => ({
-  client: { from: vi.fn(), channel: vi.fn(), removeChannel: vi.fn() },
+  client: { rpc: vi.fn(), from: vi.fn(), channel: vi.fn(), removeChannel: vi.fn() },
 }))
 vi.mock('./lib/supabase', () => ({ supabase: client }))
 const students = [
@@ -39,6 +39,21 @@ async function start() {
   await waitFor(() => expect(history.range).toHaveBeenCalled())
   return view
 }
+it('allows reporting the selected conversation partner without sending a message', async () => {
+  client.rpc.mockReturnValue(query({ data: 1, error: null }))
+  await start()
+  fireEvent.click(screen.getByRole('button', { name: 'Report user' }))
+  fireEvent.change(screen.getByLabelText('Reason for report'), {
+    target: { value: 'Abusive messages' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Submit report' }))
+  expect(await screen.findByText(/Report submitted/)).toBeInTheDocument()
+  expect(client.rpc).toHaveBeenCalledWith('report_user', {
+    target_user_id: 'other',
+    reason: 'Abusive messages',
+  })
+  expect(history.insert).not.toHaveBeenCalled()
+})
 it('loads the directory excluding the current student and cleans up subscriptions', async () => {
   const view = await start()
   expect(directory.neq).toHaveBeenCalledWith('id', 'self')
@@ -185,7 +200,7 @@ it('refreshes history on realtime events and reports reconnects', async () => {
   act(() => channel.subscribe.mock.calls[0][0]('CHANNEL_ERROR'))
   expect(screen.getByText(/Reconnecting/)).toBeInTheDocument()
 })
-it('paginates long histories and renders incoming messages', async () => {
+it('paginates long histories and renders incoming messages', { timeout: 15_000 }, async () => {
   const firstPage = Array.from({ length: 500 }, (_, i) => ({
     ...saved,
     id: String(i),

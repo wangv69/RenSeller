@@ -57,6 +57,7 @@ export function resetSmokeClient(group = 'admin') {
       { id: student.id, full_name: 'Demo Student' },
     ],
     direct_messages: [],
+    user_reports: [],
   }
 }
 resetSmokeClient()
@@ -166,16 +167,35 @@ const client = {
       remove: async () => ({ error: null }),
     }),
   },
-  rpc: (_name: string, args: { listing_id: number; decision: string }) => {
+  rpc: (name: string, args: Record<string, unknown>) => {
     const listing = tables.listings.find((row) => row.id === args.listing_id)
     if (listing)
       listing.moderation_status = { approve: 'approved', reject: 'rejected', remove: 'removed' }[
-        args.decision
+        String(args.decision)
       ]
+    let data: unknown = null
+    if (name === 'report_user') {
+      data = tables.user_reports.length + 1
+      tables.user_reports.push({
+        id: data,
+        reporter_id: account?.user.id,
+        target_id: args.target_user_id,
+        reason: args.reason,
+        status: 'pending',
+        created_at: '2026-11-28T12:00:00Z',
+      })
+    }
+    if (name === 'list_user_reports') {
+      const offset = Number(args.page_offset)
+      data = tables.user_reports
+        .filter((report) => report.status === 'pending')
+        .slice(offset, offset + 51)
+    }
+    if (name === 'get_account_standing') data = [{ strikes: 0, banned: false }]
     const result = {
       abortSignal: () => result,
-      then: (resolve: (value: { data: null; error: null }) => unknown) =>
-        Promise.resolve({ data: null, error: null }).then(resolve),
+      then: (resolve: (value: { data: unknown; error: null }) => unknown) =>
+        Promise.resolve({ data, error: null }).then(resolve),
     }
     return result
   },

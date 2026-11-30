@@ -1,8 +1,51 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+﻿import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useEffect } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import App from './App'
 import { query, session } from './test/client'
+
+it('allows only admins to review reports and closes report review on sign-out', async () => {
+  session.user.app_metadata = { group: 'admin' }
+  client.rpc.mockReturnValue(query({ data: [], error: null }))
+  await start()
+  fireEvent.click(screen.getByRole('button', { name: 'Review user reports' }))
+  expect(await screen.findByRole('heading', { name: 'User reports' })).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Test sign out' }))
+  expect(screen.queryByRole('heading', { name: 'User reports' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Review user reports' })).not.toBeInTheDocument()
+})
+
+it('hides report review from regular accounts', async () => {
+  await start()
+  expect(screen.queryByRole('button', { name: 'Review user reports' })).not.toBeInTheDocument()
+})
+
+it('lets a signed-in buyer report a seller from listing details', async () => {
+  client.rpc.mockReturnValue(query({ data: 1, error: null }))
+  await start()
+  fireEvent.click(screen.getByText('Calculus book'))
+  fireEvent.click(screen.getByRole('button', { name: 'Report user' }))
+  fireEvent.change(screen.getByLabelText('Reason for report'), { target: { value: 'Harassment' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Submit report' }))
+  expect(await screen.findByText(/Report submitted for admin review/)).toBeInTheDocument()
+  expect(client.rpc).toHaveBeenCalledWith('report_user', {
+    target_user_id: 'seller-1',
+    reason: 'Harassment',
+  })
+})
+
+it('cancels an in-flight report when the session ends', async () => {
+  const request = query(null)
+  request.abortSignal.mockReturnValue(new Promise(() => {}))
+  client.rpc.mockReturnValue(request)
+  await start()
+  fireEvent.click(screen.getByText('Calculus book'))
+  fireEvent.click(screen.getByRole('button', { name: 'Report user' }))
+  fireEvent.change(screen.getByLabelText('Reason for report'), { target: { value: 'Harassment' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Submit report' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Test sign out' }))
+  expect(request.abortSignal.mock.calls[0][0].aborted).toBe(true)
+})
 
 it('allows only admins to open user management and closes it on sign-out', async () => {
   session.user.app_metadata = { group: 'admin' }
@@ -210,7 +253,7 @@ it('requires a selling category and submits multiple selections in canonical ord
   const insert = query({ data: { ...rows[0], id: 3 }, error: null })
   client.from.mockReturnValue(insert)
   fireEvent.click(dialog.getByRole('button', { name: 'Post listing' }))
-  expect(await screen.findByRole('status')).toHaveTextContent('submitted for admin approval')
+  expect(await screen.findByRole('status')).toHaveTextContent('submitted for review')
   expect(insert.insert).toHaveBeenCalledWith(
     expect.objectContaining({ category: ['Electronics', 'Furniture'] }),
   )
@@ -304,7 +347,7 @@ it('submits a listing for approval without publishing it immediately', async () 
   const insert = query({ data: { ...rows[0], id: 3, name: 'New book', price: 15 }, error: null })
   client.from.mockReturnValue(insert)
   fireEvent.click(screen.getByRole('button', { name: 'Post listing' }))
-  expect(await screen.findByRole('status')).toHaveTextContent('submitted for admin approval')
+  expect(await screen.findByRole('status')).toHaveTextContent('submitted for review')
   expect(screen.queryByText('New book')).not.toBeInTheDocument()
   expect(insert.insert).toHaveBeenCalledWith({
     name: 'New book',
@@ -357,7 +400,7 @@ it('uploads the chosen photo and saves its path with the listing', async () => {
   })
   client.from.mockReturnValue(insert)
   fireEvent.click(screen.getByRole('button', { name: 'Post listing' }))
-  expect(await screen.findByRole('status')).toHaveTextContent('submitted for admin approval')
+  expect(await screen.findByRole('status')).toHaveTextContent('submitted for review')
   const [path, file, options] = bucket.upload.mock.calls[0]
   expect(path).toMatch(/^self\/.+\.png$/)
   expect(file).toBeInstanceOf(File)
@@ -532,14 +575,14 @@ it('keeps a pending listing locked until authentication and posting finish', asy
     }),
   )
   fireEvent.click(screen.getByRole('button', { name: 'Post listing' }))
-  expect(screen.getByRole('button', { name: 'Posting…' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Postingâ€¦' })).toBeDisabled()
   expect(screen.getByLabelText('Item title')).toBeDisabled()
   expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
   expect(screen.getByRole('button', { name: 'Close' })).toBeDisabled()
   fireEvent.mouseDown(screen.getByRole('dialog').parentElement!)
   expect(screen.getByRole('dialog')).toBeInTheDocument()
   await act(async () => finish({ data: { user: { id: 'self' } } }))
-  expect(await screen.findByRole('status')).toHaveTextContent('submitted for admin approval')
+  expect(await screen.findByRole('status')).toHaveTextContent('submitted for review')
   expect(client.auth.getUser).toHaveBeenCalledTimes(1)
 })
 

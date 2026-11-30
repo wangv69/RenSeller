@@ -11,6 +11,24 @@ vi.mock('./lib/supabase', async () => {
 
 beforeEach(() => resetSmokeClient())
 
+it('connects a submitted report to the admin queue and prevents reviewing your own report', async () => {
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(await screen.findByText('Demo calculus book'))
+  await user.click(screen.getByRole('button', { name: 'Report user' }))
+  await user.click(screen.getByLabelText('Reason for report'))
+  await user.paste('Harassment during campus pickup')
+  await user.click(screen.getByRole('button', { name: 'Submit report' }))
+  await screen.findByText(/Report submitted for admin review/)
+  await user.click(screen.getByRole('button', { name: 'Close listing details' }))
+  await user.click(screen.getByRole('button', { name: 'Review user reports' }))
+  expect(await screen.findByText('Harassment during campus pickup')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Issue strike' })).toBeDisabled()
+  await user.click(screen.getByRole('button', { name: 'Back to listings' }))
+  await user.click(screen.getByRole('menuitem', { name: 'View profile' }))
+  expect(await screen.findByText('Account strikes: 0 / 3')).toBeInTheDocument()
+})
+
 it('keeps multi-category submission, approval, saved listings, and owner deletion connected', async () => {
   const user = userEvent.setup()
   render(<App />)
@@ -22,7 +40,7 @@ it('keeps multi-category submission, approval, saved listings, and owner deletio
   await user.click(form.getByRole('button', { name: 'Electronics' }))
   await user.click(form.getByRole('button', { name: 'Textbooks' }))
   await user.click(form.getByRole('button', { name: 'Post listing' }))
-  await screen.findByText(/submitted for admin approval/)
+  await screen.findByText(/submitted for review/)
   expect(
     screen.queryByRole('heading', { name: 'Demo multi-category bundle' }),
   ).not.toBeInTheDocument()
@@ -95,7 +113,7 @@ it('submits a pending listing and publishes it only after admin approval', async
   await user.type(screen.getByLabelText('Item title'), 'Demo notebook')
   await user.type(screen.getByLabelText('Price'), '0')
   await user.click(screen.getByRole('button', { name: 'Post listing' }))
-  await screen.findByText(/submitted for admin approval/)
+  await screen.findByText(/submitted for review/)
   expect(screen.queryByRole('heading', { name: 'Demo notebook' })).not.toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Moderate listings' }))
   await user.click(await screen.findByRole('button', { name: 'Review Demo notebook' }))

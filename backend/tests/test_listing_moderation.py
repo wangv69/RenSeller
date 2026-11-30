@@ -34,7 +34,7 @@ def database():
         try:
             with psycopg.connect(host='127.0.0.1', port=port, user='postgres', dbname='postgres', autocommit=True) as connection:
                 connection.execute((ROOT / 'supabase/tests/listings_fixture.sql').read_text())
-                for name in ['202611060001_listing_moderation.sql', '202611130001_account_groups.sql', '202611130002_protect_admin_groups.sql', '202611170001_owner_listing_delete.sql', '202611170002_listing_visibility.sql']:
+                for name in ['202611060001_listing_moderation.sql', '202611130001_account_groups.sql', '202611130002_protect_admin_groups.sql', '202611170001_owner_listing_delete.sql', '202611170002_listing_visibility.sql', '202611280001_user_reports.sql', '202611280002_listing_agent.sql']:
                     migration = ROOT / 'supabase/migrations' / name
                     if migration.exists():
                         connection.execute(migration.read_text())

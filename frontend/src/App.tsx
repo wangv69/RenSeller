@@ -6,6 +6,7 @@ import Auth from './Auth'
 import Profile from './Profile'
 import Moderation from './Moderation'
 import Users from './Users'
+import ReportReview from './features/reports/ReportReview'
 import { type Listing } from './features/listings/listing'
 import SellListingForm from './features/listings/SellListingForm'
 import Marketplace from './features/listings/Marketplace'
@@ -22,6 +23,7 @@ function App() {
   const [selectedListing, setSelectedListing] = useState<Listing | null>(null)
   const [showModeration, setShowModeration] = useState(false)
   const [showUsers, setShowUsers] = useState(false)
+  const [showReports, setShowReports] = useState(false)
   const [listingNotice, setListingNotice] = useState('')
   const { listings, setListings, loading, error, reload } = useListings()
   const handleSessionChange = useCallback((nextSession: Session | null) => {
@@ -34,6 +36,7 @@ function App() {
     if (nextSession?.user.app_metadata?.group !== 'admin') {
       setShowModeration(false)
       setShowUsers(false)
+      setShowReports(false)
     }
   }, [])
   const [currentPage, setCurrentPage] = useState<'home' | 'profile'>(
@@ -68,6 +71,13 @@ function App() {
     setSelectedListing(null)
   }
 
+  function openReports() {
+    setShowReports(true)
+    setShowUsers(false)
+    setShowModeration(false)
+    setSelectedListing(null)
+  }
+
   return (
     <div className="app-shell">
       <header className="site-header">
@@ -78,11 +88,17 @@ function App() {
           <p className="campus-note">THE RPI STUDENT MARKETPLACE</p>
           <nav className="account-nav" aria-label="Account navigation">
             {session?.user.app_metadata?.group === 'admin' && (
+              <button className="text-button" type="button" onClick={openReports}>
+                Review user reports
+              </button>
+            )}
+            {session?.user.app_metadata?.group === 'admin' && (
               <button
                 className="text-button"
                 type="button"
                 onClick={() => {
                   setShowUsers(true)
+                  setShowReports(false)
                   setShowModeration(false)
                   setSelectedListing(null)
                 }}
@@ -97,6 +113,7 @@ function App() {
                 onClick={() => {
                   setSelectedListing(null)
                   setShowModeration(true)
+                  setShowReports(false)
                   setShowUsers(false)
                 }}
               >
@@ -152,7 +169,13 @@ function App() {
             {listingNotice}
           </p>
         )}
-        {showUsers && session?.user.app_metadata?.group === 'admin' ? (
+        {showReports && session?.user.app_metadata?.group === 'admin' ? (
+          <ReportReview
+            key={session.user.id}
+            userId={session.user.id}
+            onBack={() => setShowReports(false)}
+          />
+        ) : showUsers && session?.user.app_metadata?.group === 'admin' ? (
           <Users
             key={session.user.id}
             userId={session.user.id}
@@ -171,6 +194,7 @@ function App() {
           />
         ) : currentPage === 'profile' ? (
           <Profile
+            userId={session?.user.id}
             onBack={returnHome}
             savedListings={listings.filter((listing) => favorites.includes(listing.id))}
             onToggleSaved={toggleFavorite}
@@ -243,7 +267,7 @@ function App() {
           onClose={() => setShowSellForm(false)}
           onCreated={() =>
             setListingNotice(
-              'Your listing was submitted for admin approval. It will appear after approval.',
+              'Your listing was submitted for review. Clear listings are approved automatically; uncertain listings go to an admin.',
             )
           }
         />

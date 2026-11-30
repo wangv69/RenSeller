@@ -1,4 +1,15 @@
 services:
+  moderation-worker:
+    profiles: ["moderation"]
+    build: ./backend
+    command: ["python", "moderation_worker.py"]
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: ${MODERATION_DATABASE_URL:-}
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      MODERATION_MODEL: ${MODERATION_MODEL:-google/gemini-2.5-flash-lite}
+
   frontend:
     build:
       context: ./frontend
