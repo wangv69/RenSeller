@@ -358,3 +358,28 @@ coverage of 97.47% lines, 95.13% statements, 94.94% functions and 89.01% branche
 All eight browser checks, dependency installation, lint, build and format checking
 pass. No backend or SQL changes were needed; the 302-test host/Docker backend
 validation above still applies.
+
+
+### Consistent pagination and Supabase setup guidance
+
+Report pagination originally rendered adjacent text buttons, unlike the account
+directory's bordered controls. A new shared Pagination component gives both pages
+the same navigation landmark, page number, button spacing, disabled states and
+mobile grid. Initial component/page tests failed because the component and grouped
+navigation were absent. Four real browser regressions then failed because the
+report buttons were only 29px high. The first fix exposed mobile wrapping in two
+cases; the responsive grid fixed it without relaxing the geometry assertions.
+
+All 302 frontend tests passed with coverage on Windows and in Docker. Host coverage
+is 97.39% lines, 95.05% statements, 94.94% functions and 88.98% branches; existing
+uncovered callback/error guards remain included. The 12 desktop/mobile browser
+checks pass, including empty/error report pagination and screenshots reviewed at
+both sizes. Dependency installation, lint, production build and formatting passed.
+All 302 backend tests passed again on host/Docker with 100% statement/branch
+coverage and isolated database migration checks.
+
+No migration behavior changed. [Missing RPC setup guidance](docs/SUPABASE_MISSING_RPCS.md)
+maps the reports/account-standing/account-directory errors to existing migrations,
+provides metadata-only checks, and documents the PostgREST cache refresh. These
+checks do not establish which migrations are deployed to the hosted project;
+no production database was contacted or modified.

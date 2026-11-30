@@ -1,4 +1,5 @@
 import FeedbackNotice from './components/FeedbackNotice'
+import Pagination from './components/Pagination'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { supabase } from './lib/supabase'
 import './Moderation.css'
@@ -114,6 +115,11 @@ export default function Users({ userId }: Props) {
     }
   }
 
+  function changePage(nextOffset: number) {
+    setSelected(null)
+    setOffset(nextOffset)
+  }
+
   return (
     <section className="moderation-page page-width users-page" aria-labelledby="users-title">
       <header className="users-page-header">
@@ -195,30 +201,14 @@ export default function Users({ userId }: Props) {
           ))}
         </div>
       )}
-      <div className="moderation-toolbar">
-        <button
-          className="filter-button"
-          type="button"
-          disabled={loading || saving || offset === 0}
-          onClick={() => {
-            setSelected(null)
-            setOffset((value) => Math.max(0, value - 50))
-          }}
-        >
-          Previous accounts
-        </button>
-        <button
-          className="filter-button"
-          type="button"
-          disabled={loading || saving || !hasMore}
-          onClick={() => {
-            setSelected(null)
-            setOffset((value) => value + 50)
-          }}
-        >
-          Next accounts
-        </button>
-      </div>
+      <Pagination
+        label="Accounts"
+        page={offset / 50 + 1}
+        hasNext={hasMore}
+        disabled={loading || saving}
+        onPrevious={() => changePage(Math.max(0, offset - 50))}
+        onNext={() => changePage(offset + 50)}
+      />
       {selected && (
         <section className="moderation-review" aria-label="Confirm account role change">
           <h2>Make {selected.email} an admin?</h2>

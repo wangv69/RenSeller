@@ -1,4 +1,5 @@
 import FeedbackNotice from '../../components/FeedbackNotice'
+import Pagination from '../../components/Pagination'
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import '../../Moderation.css'
@@ -187,22 +188,14 @@ export default function ReportReview({ userId }: { userId: string }) {
           </button>
         </div>
       )}
-      <button
-        className="text-button"
-        type="button"
-        disabled={saving || loading || offset === 0}
-        onClick={() => changePage(offset - 50)}
-      >
-        Previous reports
-      </button>
-      <button
-        className="text-button"
-        type="button"
-        disabled={saving || loading || !hasMore}
-        onClick={() => changePage(offset + 50)}
-      >
-        Next reports
-      </button>
+      <Pagination
+        label="Reports"
+        page={offset / 50 + 1}
+        hasNext={hasMore}
+        disabled={saving || loading}
+        onPrevious={() => changePage(offset - 50)}
+        onNext={() => changePage(offset + 50)}
+      />
     </section>
   )
 }

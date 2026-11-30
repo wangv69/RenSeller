@@ -22,6 +22,13 @@ function result(data: unknown, error: { message: string } | null = null) {
 export const supabase = {
   ...smokeClient,
   rpc(name: string, args: Record<string, unknown>) {
+    if (name === 'list_user_reports')
+      return new URLSearchParams(window.location.search).get('reports') === 'error'
+        ? result(null, {
+            message:
+              'Could not find the function public.list_user_reports(page_offset) in the schema cache',
+          })
+        : result([])
     if (name === 'list_account_groups') return result(accounts)
     if (name === 'get_account_standing') {
       standingAttempts++

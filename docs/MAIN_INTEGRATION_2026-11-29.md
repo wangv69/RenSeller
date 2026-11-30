@@ -29,6 +29,10 @@ the moderation screen displays `agent_review_reason` for pending listings.
 
 ## Database deployment
 
+For missing-function errors in Accounts, User reports or profile standing, use the
+[Supabase RPC setup checks](SUPABASE_MISSING_RPCS.md) to identify the affected
+project, missing migration and schema-cache refresh step.
+
 No hosted database was changed by this integration. The isolated tests supply
 synthetic base auth/listing/storage/message tables; a hosted Supabase project
 must already have its base marketplace schema and Realtime publication.

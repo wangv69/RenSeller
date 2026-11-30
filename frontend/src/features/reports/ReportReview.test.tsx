@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import ReportReview from './ReportReview'
 import { query } from '../../test/client'
@@ -16,6 +16,15 @@ beforeEach(() => {
   client.rpc.mockImplementation((name) =>
     query({ data: name === 'list_user_reports' ? [row] : null, error: null }),
   )
+})
+it('keeps pagination grouped and unavailable after a failed initial load', async () => {
+  client.rpc.mockReturnValue(query({ data: null, error: { message: 'Reports unavailable' } }))
+  render(<ReportReview userId="admin" />)
+  await screen.findByRole('alert')
+  const pagination = within(screen.getByRole('navigation', { name: 'Reports pagination' }))
+  expect(pagination.getByText('Page 1')).toBeInTheDocument()
+  expect(pagination.getByRole('button', { name: 'Previous reports' })).toBeDisabled()
+  expect(pagination.getByRole('button', { name: 'Next reports' })).toBeDisabled()
 })
 it('does not describe a failed report request as an empty queue', async () => {
   client.rpc.mockReturnValue(query({ data: null, error: { message: 'Reports unavailable' } }))

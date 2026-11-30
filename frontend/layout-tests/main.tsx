@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client'
 import Users from '../src/Users'
 import Profile from '../src/Profile'
 import App from '../src/App'
+import ReportReview from '../src/features/reports/ReportReview'
 import '../src/index.css'
 import '../src/App.css'
 
@@ -14,6 +15,8 @@ createRoot(document.getElementById('root')!).render(
       <main>
         {query.get('view') === 'users' ? (
           <Users userId="smoke-student" />
+        ) : query.get('view') === 'reports' ? (
+          <ReportReview userId="smoke-student" />
         ) : (
           <Profile
             userId="smoke-student"

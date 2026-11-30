@@ -113,3 +113,31 @@ for (const standing of ['healthy', 'error']) {
     }
   })
 }
+
+for (const state of ['empty', 'error']) {
+  test(`renders separated, consistent report pagination in the ${state} state`, async ({
+    page,
+  }, testInfo) => {
+    await page.goto(`/layout-tests/index.html?view=reports&reports=${state}`)
+    if (state === 'error') await expect(page.getByRole('alert')).toContainText('schema cache')
+    else await expect(page.getByText('No pending reports.')).toBeVisible()
+    const previous = page.getByRole('button', { name: 'Previous reports' })
+    const next = page.getByRole('button', { name: 'Next reports' })
+    const previousBounds = await box(previous)
+    const nextBounds = await box(next)
+    expect(previousBounds.height).toBeGreaterThanOrEqual(44)
+    expect(nextBounds.x - previousBounds.x - previousBounds.width).toBeGreaterThanOrEqual(12)
+    expect(Math.abs(nextBounds.y - previousBounds.y)).toBeLessThan(2)
+    const border = await previous.evaluate((element) => getComputedStyle(element).borderTopWidth)
+    expect(parseFloat(border)).toBeGreaterThanOrEqual(1)
+    const navigation = page.getByRole('navigation', { name: 'Reports pagination' })
+    await expect(navigation.getByText('Page 1')).toBeVisible()
+    await expect(previous).toBeDisabled()
+    await expect(next).toBeDisabled()
+    const width = await page.evaluate(() => document.documentElement.clientWidth)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      width,
+    )
+    await page.screenshot({ path: testInfo.outputPath(`reports-${state}.png`), fullPage: true })
+  })
+}
