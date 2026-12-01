@@ -50,6 +50,62 @@ function details(
   )
 }
 
+it('shows the market for similar items next to the listing', () => {
+  const sold = {
+    ...listing,
+    id: 8,
+    title: 'Used book',
+    courseCode: 'MATH-1010',
+    price: '$20',
+    status: 'sold' as const,
+    soldAt: '2026-11-28T12:00:00Z',
+  }
+  render(
+    <ListingDetails
+      listing={{ ...listing, courseCode: 'MATH-1010' }}
+      listings={[listing, sold]}
+      saved={false}
+      canMessage
+      currentUserId="owner"
+      onDeleted={onDeleted}
+      onClose={vi.fn()}
+      onToggleFavorite={vi.fn()}
+      onMessage={vi.fn()}
+    />,
+  )
+  const market = screen.getByRole('region', { name: 'Market for similar items' })
+  expect(market).toHaveTextContent('1 sold: average $20')
+  expect(market).toHaveTextContent('This listing is $15 below the average sold price.')
+})
+
+it('opens a similar listing from the market panel', () => {
+  const similar = { ...listing, id: 9, title: 'Other book', courseCode: 'MATH-1010' }
+  const onOpenListing = vi.fn()
+  render(
+    <ListingDetails
+      listing={{ ...listing, courseCode: 'MATH-1010' }}
+      listings={[similar]}
+      onOpenListing={onOpenListing}
+      saved={false}
+      canMessage
+      currentUserId="owner"
+      onDeleted={onDeleted}
+      onClose={vi.fn()}
+      onToggleFavorite={vi.fn()}
+      onMessage={vi.fn()}
+    />,
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Open Other book' }))
+  expect(onOpenListing).toHaveBeenCalledExactlyOnceWith(similar)
+})
+
+it('says there are no similar items when no other listings are provided', () => {
+  details()
+  expect(screen.getByRole('region', { name: 'Market for similar items' })).toHaveTextContent(
+    'No similar items yet',
+  )
+})
+
 function confirm() {
   fireEvent.click(screen.getByRole('button', { name: 'Delete listing' }))
   fireEvent.click(screen.getByRole('button', { name: 'Yes, delete it' }))

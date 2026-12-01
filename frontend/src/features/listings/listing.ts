@@ -6,6 +6,7 @@ export type Listing = {
   moderationStatus?: string
   sellerId: string | null
   courseCode?: string | null
+  soldAt?: string | null
   title: string
   price: string
   category: string[]
@@ -63,6 +64,7 @@ export type ListingRow = {
   condition: string | null
   image_path: string | null
   course_code?: string | null
+  sold_at?: string | null
   status?: 'active' | 'reserved' | 'sold'
   profiles?: { display_name: string | null } | { display_name: string | null }[] | null
   moderation_status?: string
@@ -82,6 +84,7 @@ export function toListing(row: ListingRow): Listing {
     moderationStatus: row.moderation_status ?? 'approved',
     sellerId: row.seller_id ?? null,
     courseCode: row.course_code ?? null,
+    soldAt: row.sold_at ?? null,
     title: row.name,
     price: `$${Number(row.price).toFixed(2).replace(/\.00$/, '')}`,
     category: normalizeCategories(row.category),

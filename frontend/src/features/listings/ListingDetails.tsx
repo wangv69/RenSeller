@@ -1,9 +1,12 @@
 import type { Listing } from './listing'
 import DeleteListingButton from './DeleteListingButton'
 import ReportUserButton from '../reports/ReportUserButton'
+import MarketHistory from './MarketHistory'
 
 type ListingDetailsProps = {
   listing: Listing
+  listings?: Listing[]
+  onOpenListing?: (listing: Listing) => void
   saved: boolean
   canMessage: boolean
   currentUserId: string | null
@@ -16,6 +19,8 @@ type ListingDetailsProps = {
 
 export default function ListingDetails({
   listing,
+  listings = [],
+  onOpenListing,
   saved,
   canMessage,
   currentUserId,
@@ -67,6 +72,7 @@ export default function ListingDetails({
             A campus pickup listing in {listing.condition.toLowerCase()}. Message the seller to ask
             a question or arrange a convenient meeting time.
           </p>
+          <MarketHistory listing={listing} listings={listings} onOpenListing={onOpenListing} />
           {listing.sellerId && (
             <ReportUserButton
               key={`${currentUserId}:${listing.sellerId}`}

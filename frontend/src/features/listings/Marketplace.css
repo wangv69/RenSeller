@@ -62,3 +62,41 @@
     padding: 16px;
   }
 }
+
+.market-history {
+  margin: 16px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line, #d9d9d9);
+  background: rgba(0, 0, 0, 0.03);
+}
+
+.market-history h3 {
+  margin: 0 0 8px;
+  font-size: 0.95rem;
+  text-transform: uppercase;
+}
+
+.market-history p {
+  margin: 4px 0;
+}
+
+.market-history-sales {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  font-size: 0.9rem;
+}
+
+.market-history-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.market-history-link:hover {
+  color: var(--red, #c8102e);
+}

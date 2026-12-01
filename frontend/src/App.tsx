@@ -342,6 +342,9 @@ function App() {
       {selectedListing && !purchaseListing && (
         <ListingDetails
           listing={selectedListing}
+          key={selectedListing.id}
+          listings={listings}
+          onOpenListing={setSelectedListing}
           saved={favorites.includes(selectedListing.id)}
           onBuy={setPurchaseListing}
           canMessage={!!session}
