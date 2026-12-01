@@ -31,6 +31,7 @@ const rows: Record<string, unknown> = {
     },
   ],
   fake_wallets: { balance: 500 },
+  marketplace_settings: { fake_money_enabled: true },
   marketplace_transactions: [{ id: 8, listing_id: 1, seller_id: 'seller', amount: 12 }],
   seller_ratings: [
     { seller_id: 'seller', rating: 3 },
@@ -58,6 +59,18 @@ it('restores saved items, sorted history, wallet, pending purchases and averaged
     seller: 'Alex',
     amount: '$12',
   })
+})
+
+it.each([
+  [null, null],
+  [{ balance: 0 }, 0],
+])('does not substitute a wallet balance when the wallet response is %j', async (data, balance) => {
+  client.from.mockImplementation((table: string) =>
+    query({ data: table === 'fake_wallets' ? data : rows[table], error: null }),
+  )
+  const { result } = renderHook(() => useMarketplaceAccount('buyer', [listing], reload))
+  await waitFor(() => expect(result.current.purchases).toHaveLength(2))
+  expect(result.current.walletBalance).toBe(balance)
 })
 
 it('requires a signed-in buyer and refuses owner or unavailable purchases', async () => {
@@ -155,7 +168,11 @@ it('ignores a purchase response after sign-out and ignores late reads from the o
       finish = resolve
     }),
   )
-  client.from.mockReturnValueOnce(delayed)
+  client.from.mockImplementation((table: string) =>
+    table === 'listing_favorites' && !delayed.eq.mock.calls.length
+      ? delayed
+      : query({ data: rows[table], error: null }),
+  )
   rerender({ id: 'old' })
   rerender({ id: 'new' })
   await waitFor(() => expect(result.current.walletBalance).toBe(500))
@@ -164,11 +181,13 @@ it('ignores a purchase response after sign-out and ignores late reads from the o
 })
 
 it('reports rejected account reads and thrown transaction failures', async () => {
-  client.from.mockImplementationOnce(() => {
-    throw new Error('offline')
+  client.from.mockImplementation((table: string) => {
+    if (table === 'listing_favorites') throw new Error('offline')
+    return query({ data: rows[table], error: null })
   })
   const { result } = renderHook(() => useMarketplaceAccount('buyer', [], reload))
   expect(result.current.error).toMatch(/Unable to load/)
+  await waitFor(() => expect(result.current.fakeMoneyEnabled).toBe(true))
   client.rpc.mockRejectedValueOnce(new Error('offline'))
   await act(async () => {
     await result.current.purchase(listing)

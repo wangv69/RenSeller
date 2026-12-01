@@ -70,6 +70,7 @@ def merged_database():
 @pytest.fixture
 def merged_sql(merged_database):
     with merged_database.transaction(force_rollback=True):
+        merged_database.execute('update public.marketplace_settings set fake_money_enabled=true')
         merged_database.execute('delete from public.listings where id = -1')
         yield merged_database
 
@@ -83,8 +84,48 @@ def approved(sql):
     return listing
 
 
+def test_listing_description_preserves_visibility_permissions_and_length(merged_sql):
+    sql = merged_sql
+    login(sql, SELLER)
+    old_listing = create_listing(sql)
+    assert sql.execute('select description from public.listings where id=%s', [old_listing]).fetchone() == (None,)
+    description = 'x' * 1000
+    insert = '''insert into public.listings (seller_id, name, price, category, description)
+        values (%s, 'Lamp', 12, 'Furniture', %s) returning id'''
+    listing = sql.execute(insert, [SELLER, description]).fetchone()[0]
+    with sql.transaction(force_rollback=True), pytest.raises(psycopg.errors.CheckViolation):
+        sql.execute(insert, [SELLER, 'x' * 1001])
+    login(sql, OTHER)
+    assert sql.execute('select description from public.listings where id=%s', [listing]).fetchone() is None
+    with sql.transaction(force_rollback=True), pytest.raises(psycopg.errors.InsufficientPrivilege):
+        sql.execute(insert, [SELLER, 'Forged description'])
+    login(sql, ADMIN)
+    assert sql.execute('select description from public.listings where id=%s', [listing]).fetchone() == (description,)
+    moderate(sql, listing)
+    login(sql, None)
+    assert sql.execute('select description from public.listings where id=%s', [listing]).fetchone() == (description,)
+
+
+def test_group_admin_enables_demo_and_in_person_preserves_wallet(merged_sql):
+    sql = merged_sql
+    listing = approved(sql)
+    login(sql, ADMIN)
+    sql.execute('select public.set_fake_money_enabled(false)')
+    login(sql, OTHER)
+    with sql.transaction(force_rollback=True), pytest.raises(psycopg.errors.InsufficientPrivilege):
+        sql.execute('select public.set_fake_money_enabled(true)')
+    transaction = sql.execute(
+        'select public.start_purchase(%s, false)', [listing]
+    ).fetchone()[0]['transaction_id']
+    sql.execute('select public.confirm_receipt(%s)', [transaction])
+    assert sql.execute('select balance from public.fake_wallets').fetchone() == (500,)
+    assert sql.execute('select status from public.purchases').fetchone() == ('Completed',)
+    login(sql, ADMIN)
+    sql.execute('select public.set_fake_money_enabled(true)')
+
+
 def start(sql, listing):
-    return sql.execute('select public.start_purchase(%s)', [listing]).fetchone()[0]['transaction_id']
+    return sql.execute('select public.start_purchase(%s, true)', [listing]).fetchone()[0]['transaction_id']
 
 
 def test_reservation_receipt_rating_and_permissions_survive_merge(merged_sql):

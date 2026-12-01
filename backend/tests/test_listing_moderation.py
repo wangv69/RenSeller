@@ -42,7 +42,7 @@ def database():
                 connection.execute((ROOT / 'supabase/tests/listings_fixture.sql').read_text())
                 # Added to production by the wallet migration, which this isolated chain skips.
                 connection.execute("alter table public.listings add column status text not null default 'active', add column sold_at timestamptz")
-                for name in ['202611060001_listing_moderation.sql', '202611160001_account_groups.sql', '202611160002_protect_admin_groups.sql', '202611170001_owner_listing_delete.sql', '202611170002_listing_visibility.sql', '202611280001_user_reports.sql', '202611280002_listing_agent.sql', '202611240001_listing_course_code.sql', '202611300001_edit_listing.sql']:
+                for name in ['202611060001_listing_moderation.sql', '202611160001_account_groups.sql', '202611160002_protect_admin_groups.sql', '202611170001_owner_listing_delete.sql', '202611170002_listing_visibility.sql', '202611280001_user_reports.sql', '202611280002_listing_agent.sql', '202611240001_listing_course_code.sql', '202611300003_edit_listing.sql']:
                     migration = ROOT / 'supabase/migrations' / name
                     if migration.exists():
                         connection.execute(migration.read_text())

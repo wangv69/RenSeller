@@ -15,6 +15,7 @@ import ReportReview from './features/reports/ReportReview'
 import { type Listing } from './features/listings/listing'
 import SellListingForm from './features/listings/SellListingForm'
 import Marketplace from './features/listings/Marketplace'
+import MarketplacePaymentSettings from './features/listings/MarketplacePaymentSettings'
 import ListingDetails from './features/listings/ListingDetails'
 import { useListings } from './features/listings/useListings'
 
@@ -307,7 +308,16 @@ function App() {
               if (original) setSelectedListing(original)
             }}
             purchases={account.purchases}
-            walletBalance={account.walletBalance}
+            walletBalance={account.fakeMoneyEnabled ? account.walletBalance : null}
+            marketplaceSettings={
+              session?.user.app_metadata?.group === 'admin' && (
+                <MarketplacePaymentSettings
+                  key={session.user.id}
+                  enabled={account.fakeMoneyEnabled}
+                  onChange={account.updatePaymentSetting}
+                />
+              )
+            }
             pendingTransactions={account.pendingTransactions}
             onConfirmReceived={account.confirmReceived}
             onCancelPurchase={account.cancelPurchase}
@@ -367,6 +377,7 @@ function App() {
         <PurchaseDialog
           listing={purchaseListing}
           balance={account.walletBalance}
+          fakeMoneyEnabled={account.fakeMoneyEnabled}
           busy={account.busy}
           error={account.error}
           onClose={() => setPurchaseListing(null)}
@@ -384,6 +395,8 @@ function App() {
       {session && (
         <SellListingForm
           key={`sell:${session.user.id}`}
+          accessToken={session.access_token}
+          listings={listings}
           isOpen={showSellForm}
           onClose={() => setShowSellForm(false)}
           onCreated={() =>

@@ -64,6 +64,11 @@ it('loads the signed-in user into the form', async () => {
   expect(screen.getByText('@test')).toBeInTheDocument()
   expect(screen.getByText('T')).toBeInTheDocument()
 })
+
+it('omits the demo wallet when no balance is supplied', async () => {
+  await renderProfile()
+  expect(screen.queryByText('Demo wallet balance')).not.toBeInTheDocument()
+})
 it('shows database-backed strikes on the signed-in account profile', async () => {
   client.rpc.mockReturnValue(query({ data: [{ strikes: 2, banned: false }], error: null }))
   render(<Profile onBack={vi.fn()} savedListings={[]} onToggleSaved={vi.fn()} userId="u1" />)

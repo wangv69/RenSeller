@@ -371,6 +371,17 @@ h2 {
   transition: transform 0.35s ease;
   width: 100%;
 }
+.listing-image-empty {
+  background: #e1e2e3;
+  color: #454849;
+  display: grid;
+  place-items: center;
+}
+.listing-image-wrap > .listing-image-empty,
+.listing-modal-image > .listing-image-empty {
+  inset: 0;
+  position: absolute;
+}
 .listing-card:hover img {
   transform: scale(1.035);
 }
@@ -584,7 +595,8 @@ h3 {
   margin-top: 16px;
   text-transform: uppercase;
 }
-.sell-modal input {
+.sell-modal input,
+.sell-modal textarea {
   font-size: 14px;
   min-height: 44px;
   text-transform: none;
@@ -595,6 +607,16 @@ h3 {
   margin-top: 7px;
   padding: 12px;
   width: 100%;
+}
+.sell-modal textarea {
+  font: inherit;
+  font-size: 16px;
+  resize: vertical;
+  text-transform: none;
+}
+.listing-description {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 .sell-modal select {
   font-size: 14px;
@@ -845,4 +867,22 @@ h3 {
 
 .schedule-panel {
   padding-top: 48px;
+}
+
+.listing-photo-preview {
+  display: block;
+  margin-top: 12px;
+  max-height: 180px;
+  object-fit: contain;
+  width: 100%;
+}
+
+.listing-photo-ai {
+  margin-top: 12px;
+}
+
+.listing-photo p {
+  font-size: 14px;
+  line-height: 1.45;
+  margin: 8px 0 0;
 }

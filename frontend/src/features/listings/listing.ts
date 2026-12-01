@@ -8,9 +8,10 @@ export type Listing = {
   courseCode?: string | null
   soldAt?: string | null
   title: string
+  description?: string | null
   price: string
   category: string[]
-  image: string
+  image: string | null
   condition: string
   seller: string
 }
@@ -59,6 +60,7 @@ export type ListingRow = {
   id: number
   seller_id: string | null
   name: string
+  description?: string | null
   price: number
   category: string[] | string | null
   condition: string | null
@@ -71,13 +73,11 @@ export type ListingRow = {
   sellerName?: string
 }
 
-const PLACEHOLDER_IMAGE = 'https://placehold.co/900x700?text=No+photo'
-
 export function toListing(row: ListingRow): Listing {
   const imageUrl =
     row.image_path && supabase
       ? supabase.storage.from('listing-images').getPublicUrl(row.image_path).data.publicUrl
-      : PLACEHOLDER_IMAGE
+      : null
   return {
     id: row.id,
     status: row.status ?? 'active',
@@ -86,6 +86,7 @@ export function toListing(row: ListingRow): Listing {
     courseCode: row.course_code ?? null,
     soldAt: row.sold_at ?? null,
     title: row.name,
+    description: row.description ?? null,
     price: `$${Number(row.price).toFixed(2).replace(/\.00$/, '')}`,
     category: normalizeCategories(row.category),
     condition: row.condition ?? 'Good condition',

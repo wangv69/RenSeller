@@ -42,6 +42,15 @@ it('shows all categories when reviewing a multi-category listing', async () => {
   expect(screen.getByRole('heading', { name: 'Review this book', level: 2 })).toBeInTheDocument()
 })
 
+it('shows the seller description in the review queue', async () => {
+  const description = 'Includes a matching workbook.'
+  const listings = query({ data: [{ ...row, description }], error: null })
+  client.from.mockReturnValue(listings)
+  render(<Moderation onModerated={vi.fn()} />)
+  expect(await screen.findByText(description)).toBeInTheDocument()
+  expect(listings.select).toHaveBeenCalledWith(expect.stringContaining('description'))
+})
+
 it('moves focus to the review panel so it is in view after pressing Review listing', async () => {
   render(<Moderation onModerated={vi.fn()} />)
   fireEvent.click(await screen.findByRole('button', { name: 'Review Review this book' }))
@@ -50,6 +59,10 @@ it('moves focus to the review panel so it is in view after pressing Review listi
 
 it('places the review panel above the queue and scrolls to it smoothly', async () => {
   const scrollIntoView = vi.fn()
+  const previousScrollIntoView = Object.getOwnPropertyDescriptor(
+    Element.prototype,
+    'scrollIntoView',
+  )
   Element.prototype.scrollIntoView = scrollIntoView
   try {
     render(<Moderation onModerated={vi.fn()} />)
@@ -60,8 +73,11 @@ it('places the review panel above the queue and scrolls to it smoothly', async (
     expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' })
     expect(scrollIntoView.mock.contexts.at(-1)).toBe(panel)
   } finally {
-    // @ts-expect-error jsdom does not define scrollIntoView
-    delete Element.prototype.scrollIntoView
+    if (previousScrollIntoView) {
+      Object.defineProperty(Element.prototype, 'scrollIntoView', previousScrollIntoView)
+    } else {
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+    }
   }
 })
 

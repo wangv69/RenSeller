@@ -1,11 +1,12 @@
 import FeedbackNotice from './components/FeedbackNotice'
-import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useEffect, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
 import { supabase } from './lib/supabase'
 import './Profile.css'
 import type { Purchase, PendingTransaction, SavedListing } from './features/profiles/types'
 export type { Purchase, PendingTransaction } from './features/profiles/types'
 export { default as SellerProfile } from './features/profiles/SellerProfile'
 import AccountOverview from './features/profiles/AccountOverview'
+import ListingImage from './features/listings/ListingImage'
 
 type ProfileProps = {
   userId?: string
@@ -15,7 +16,8 @@ type ProfileProps = {
   onToggleSaved: (id: number) => void
   onDeleteListing?: (listing: SavedListing) => void
   purchases?: Purchase[]
-  walletBalance?: number
+  walletBalance?: number | null
+  marketplaceSettings?: ReactNode
   pendingTransactions?: PendingTransaction[]
   onConfirmReceived?: (transactionId: string) => void
   onCancelPurchase?: (transactionId: string) => void
@@ -58,7 +60,8 @@ export default function Profile({
   onToggleSaved,
   onDeleteListing,
   purchases = [],
-  walletBalance = 500,
+  walletBalance = null,
+  marketplaceSettings,
   pendingTransactions = [],
   onConfirmReceived,
   onCancelPurchase,
@@ -247,6 +250,7 @@ export default function Profile({
         </aside>
 
         <div className="profile-content">
+          {marketplaceSettings}
           {feedback && (
             <FeedbackNotice kind={feedback.type} role="status">
               {feedback.message}
@@ -507,7 +511,7 @@ export default function Profile({
                 <div className="saved-listings-grid">
                   {savedListings.map((listing) => (
                     <article className="saved-listing-row" key={listing.id}>
-                      <img src={listing.image} alt="" />
+                      <ListingImage src={listing.image} />
                       <div className="saved-listing-details">
                         <h3>{listing.title}</h3>
                         <p>

@@ -120,7 +120,11 @@ def test_passes_multipart_content_through(sent):
     reply('{"word": 5}'),
     reply('[1, 2]'),
     reply(None),
+    [],
     {'choices': []},
+    {'choices': [None]},
+    {'choices': [{'finish_reason': 'stop', 'message': 'wrong shape'}]},
+    reply(123),
     {'choices': [reply('{"word": "a"}')['choices'][0]] * 2},
     {'error': {'message': 'rate limited'}},
 ])

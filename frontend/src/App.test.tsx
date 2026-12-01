@@ -119,19 +119,26 @@ const members = [
   { id: 'seller-1', full_name: 'Calculus Seller' },
   { id: 'seller-2', full_name: 'Lamp Seller' },
 ]
+let paymentSetting: boolean | null
 beforeEach(() => {
+  paymentSetting = true
   vi.resetAllMocks()
   auth.signedIn = true
   client.from.mockImplementation((table: string) =>
-    [
-      'listing_favorites',
-      'purchases',
-      'fake_wallets',
-      'marketplace_transactions',
-      'seller_ratings',
-    ].includes(table)
-      ? query({ data: [], error: null })
-      : queries(table),
+    table === 'marketplace_settings'
+      ? query({
+          data: paymentSetting === null ? null : { fake_money_enabled: paymentSetting },
+          error: null,
+        })
+      : [
+            'listing_favorites',
+            'purchases',
+            'fake_wallets',
+            'marketplace_transactions',
+            'seller_ratings',
+          ].includes(table)
+        ? query({ data: [], error: null })
+        : queries(table),
   )
   const channel = { on: vi.fn().mockReturnThis(), subscribe: vi.fn().mockReturnThis() }
   client.channel.mockReturnValue(channel)
@@ -245,6 +252,57 @@ async function start() {
   render(<App />)
   await screen.findByText('Calculus book')
 }
+
+it('lets a group admin turn fake money off and back on', async () => {
+  session.user.app_metadata = { group: 'admin' }
+  client.rpc.mockReturnValue(query({ data: null, error: null }))
+  window.history.replaceState(null, '', '#profile')
+  try {
+    render(<App />)
+    const toggle = await screen.findByRole('switch', { name: 'Fake money' })
+    fireEvent.click(toggle)
+    await waitFor(() => expect(toggle).not.toBeChecked())
+    expect(client.rpc).toHaveBeenCalledWith('set_fake_money_enabled', { p_enabled: false })
+    fireEvent.click(toggle)
+    await waitFor(() => expect(toggle).toBeChecked())
+    expect(client.rpc).toHaveBeenCalledWith('set_fake_money_enabled', { p_enabled: true })
+  } finally {
+    window.history.replaceState(null, '', '/')
+  }
+})
+
+it('uses in-person checkout without showing a demo wallet', async () => {
+  paymentSetting = false
+  client.rpc.mockReturnValue(query({ data: null, error: null }))
+  await start()
+  fireEvent.click(screen.getByText('Desk lamp'))
+  fireEvent.click(screen.getByRole('button', { name: 'Buy item' }))
+  const dialog = screen.getByRole('dialog', { name: 'Confirm purchase' })
+  expect(dialog).toHaveTextContent(/pay in person/i)
+  expect(dialog).not.toHaveTextContent('Current balance')
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm purchase' }))
+  await waitFor(() =>
+    expect(client.rpc).toHaveBeenCalledWith('start_purchase', {
+      p_listing_id: 2,
+      p_fake_money_enabled: false,
+    }),
+  )
+})
+
+it('refreshes changed checkout terms and waits for a second confirmation', async () => {
+  client.rpc.mockReturnValueOnce(
+    query({ data: null, error: { code: 'PT409', message: 'Payment mode changed' } }),
+  )
+  await start()
+  fireEvent.click(screen.getByText('Desk lamp'))
+  fireEvent.click(screen.getByRole('button', { name: 'Buy item' }))
+  paymentSetting = false
+  const dialog = screen.getByRole('dialog', { name: 'Confirm purchase' })
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm purchase' }))
+  await within(dialog).findByText(/pay in person/i)
+  expect(within(dialog).getByRole('alert')).toHaveTextContent('Payment mode changed')
+  expect(client.rpc.mock.calls.filter(([name]) => name === 'start_purchase')).toHaveLength(1)
+})
 async function sell(price = '15') {
   await start()
   fireEvent.click(screen.getByRole('button', { name: /Sell an item/ }))
@@ -278,6 +336,7 @@ it('selects multiple marketplace categories, toggles one off, and resets all', a
   expect(textbooks).toHaveAttribute('aria-pressed', 'false')
   expect(screen.queryByText('Calculus book')).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'All listings' }))
+
   expect(screen.getByText('Calculus book')).toBeInTheDocument()
   expect(electronics).toHaveAttribute('aria-pressed', 'false')
 })
@@ -413,6 +472,7 @@ it('submits a listing for approval without publishing it immediately', async () 
   expect(screen.queryByText('New book')).not.toBeInTheDocument()
   expect(insert.insert).toHaveBeenCalledWith({
     name: 'New book',
+    description: null,
     price: 15,
     category: ['Textbooks'],
     condition: 'Good condition',
@@ -432,9 +492,9 @@ it('preserves the listing form after a failed insert', async () => {
 
 const photo = () => new File(['x'], 'lamp.png', { type: 'image/png' })
 function choosePhoto(file = photo()) {
-  fireEvent.change(screen.getByLabelText('Photo'), { target: { files: [file] } })
+  fireEvent.change(screen.getByLabelText('Choose photo'), { target: { files: [file] } })
 }
-it('shows a listing photo from storage and a placeholder when there is none', async () => {
+it('shows a listing photo from storage and renders a local empty state for missing photos', async () => {
   queries.mockImplementation((table: string) =>
     query({
       data:
@@ -449,10 +509,11 @@ it('shows a listing photo from storage and a placeholder when there is none', as
     'src',
     'https://cdn.test/seller/book.png',
   )
-  expect(screen.getByAltText('Desk lamp')).toHaveAttribute(
-    'src',
-    expect.stringContaining('placehold.co'),
-  )
+  const lamp = screen.getByText('Desk lamp').closest('article')!
+  expect(within(lamp).getByText('No photo')).toBeInTheDocument()
+  expect(within(lamp).queryByRole('img')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByText('Desk lamp'))
+  expect(within(screen.getByRole('dialog')).getByText('No photo')).toBeInTheDocument()
 })
 it('uploads the chosen photo and saves its path with the listing', async () => {
   await sell()
@@ -588,14 +649,15 @@ it('keeps an unfinished listing when cancelled and releases replaced photo previ
   fireEvent.click(screen.getByRole('button', { name: /Sell an item/ }))
   fireEvent.change(screen.getByLabelText('Item title'), { target: { value: 'Draft book' } })
   choosePhoto()
-  expect(screen.getByAltText('Preview')).toHaveAttribute('src', 'blob:preview')
+  expect(screen.getByAltText('Listing photo preview')).toHaveAttribute('src', 'blob:preview')
   choosePhoto(new File(['another'], 'book.webp', { type: 'image/webp' }))
   expect(URL.revokeObjectURL).toHaveBeenCalledTimes(1)
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:replacement')
   fireEvent.click(screen.getByRole('button', { name: /Sell an item/ }))
   expect(screen.getByLabelText('Item title')).toHaveValue('Draft book')
   unmount()
-  expect(URL.revokeObjectURL).toHaveBeenCalledTimes(2)
+  expect(URL.revokeObjectURL).toHaveBeenCalledTimes(3)
 })
 
 it('closes details on the backdrop and preserves the dialog when its content is clicked', async () => {
@@ -722,6 +784,41 @@ async function sellWithInsert() {
   // Wrapped because the chain is thenable and an async function would unwrap it into plain data.
   return { chain: insert }
 }
+
+it.each([
+  ['  Includes the power cable.  ', 'Includes the power cable.'],
+  ['  ', null],
+  ['x'.repeat(1000), 'x'.repeat(1000)],
+])('stores the optional description as %j', async (typed, saved) => {
+  const { chain } = await sellWithInsert()
+  fireEvent.change(screen.getByLabelText('Description (optional)'), { target: { value: typed } })
+  fireEvent.click(screen.getByRole('button', { name: 'Post listing' }))
+  await waitFor(() =>
+    expect(chain.insert).toHaveBeenCalledWith(expect.objectContaining({ description: saved })),
+  )
+})
+
+it('rejects descriptions longer than 1,000 characters before posting', async () => {
+  const { chain } = await sellWithInsert()
+  fireEvent.change(screen.getByLabelText('Description (optional)'), {
+    target: { value: 'x'.repeat(1001) },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Post listing' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('1,000 characters')
+  expect(chain.insert).not.toHaveBeenCalled()
+})
+
+it('reads and displays the saved description as plain text in listing details', async () => {
+  const description = '<b>Includes the power cable.</b>'
+  const listings = query({ data: [{ ...rows[0], description }, rows[1]], error: null })
+  queries.mockImplementation((table: string) =>
+    table === 'listings' ? listings : query({ data: members, error: null }),
+  )
+  await start()
+  expect(listings.select).toHaveBeenCalledWith(expect.stringContaining('description'))
+  fireEvent.click(screen.getByText('Calculus book'))
+  expect(within(screen.getByRole('dialog')).getByText(description)).toBeInTheDocument()
+})
 
 it('offers an optional course field only while Textbooks is selected', async () => {
   await sell()
@@ -872,4 +969,233 @@ it('does not send a student home just because a signed-in session is refreshed',
   await screen.findByRole('heading', { name: 'Profile' })
   expect(window.location.hash).toBe('#profile')
   expect(() => onHomePage()).toThrow()
+})
+
+function openPhotoDraft() {
+  fireEvent.click(screen.getByRole('button', { name: /Sell an item/ }))
+  const photo = new File(['photo'], 'lamp.jpg', { type: 'image/jpeg' })
+  fireEvent.change(screen.getByLabelText('Choose photo'), { target: { files: [photo] } })
+  return photo
+}
+
+const photoDraft = {
+  title: 'Black desk lamp',
+  description: 'Black desk lamp with an adjustable arm.',
+  category: 'Furniture',
+  condition: 'Fair',
+  item_type: 'desk lamp',
+}
+
+it('uses one photo picker for preview, authenticated suggestions, and posting', async () => {
+  const request = vi.fn().mockResolvedValue(Response.json(photoDraft))
+  vi.stubGlobal('fetch', request)
+  await start()
+  fireEvent.click(screen.getByRole('button', { name: /Sell an item/ }))
+  const dialog = screen.getByRole('dialog')
+  const picker = within(dialog).getByLabelText('Choose photo')
+  expect(Array.from(dialog.querySelectorAll('input[type="file"]'))).toEqual([picker])
+  const photo = new File(['phone photo'], 'lamp.jpg', { type: 'image/jpeg' })
+  fireEvent.change(picker, { target: { files: [photo] } })
+  expect(screen.getByAltText('Listing photo preview')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Fill from photo' }))
+  await waitFor(() => expect(screen.getByLabelText('Item title')).toHaveValue('Black desk lamp'))
+  expect(screen.getByLabelText('Description (optional)')).toHaveValue(photoDraft.description)
+  expect(
+    within(screen.getByRole('dialog')).getByRole('button', { name: /Furniture/ }),
+  ).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.getByLabelText('Condition')).toHaveValue('Fair')
+  expect(request).toHaveBeenCalledWith(
+    '/api/listings/photo-draft',
+    expect.objectContaining({
+      method: 'POST',
+      headers: { Authorization: 'Bearer test-token', 'Content-Type': 'image/jpeg' },
+      body: photo,
+    }),
+  )
+  expect(bucket.upload).not.toHaveBeenCalled()
+  fireEvent.change(screen.getByLabelText('Price'), { target: { value: '12' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Post listing' }))
+  await waitFor(() =>
+    expect(bucket.upload).toHaveBeenCalledWith(
+      expect.stringMatching(/\.jpg$/),
+      photo,
+      expect.objectContaining({ contentType: 'image/jpeg' }),
+    ),
+  )
+})
+
+it('uses the median price of similar sold listings and keeps the price editable', async () => {
+  const sold = (
+    id: number,
+    name: string,
+    price: number,
+    category = 'Furniture',
+    status = 'sold',
+  ) => ({
+    id,
+    name,
+    price,
+    category: [category],
+    status,
+    condition: 'Fair',
+    seller_id: 'user-2',
+    image_path: null,
+    profiles: null,
+  })
+  const result = {
+    data: [
+      sold(1, 'Calculus book', 12, 'Textbooks', 'active'),
+      sold(2, 'Adjustable desk lamp', 8),
+      sold(3, 'Desk lamp in white', 12),
+      sold(4, 'Desk lamp', 40),
+      sold(5, 'Desk lamp', 900, 'Furniture', 'active'),
+      sold(6, 'Standing lamp', 500),
+      sold(7, 'Desk lamp', 900, 'Electronics'),
+    ],
+    error: null,
+  }
+  queries.mockImplementation((table: string) =>
+    table === 'listings' ? query(result) : query({ data: members, error: null }),
+  )
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(photoDraft)))
+  await start()
+  openPhotoDraft()
+  fireEvent.click(screen.getByRole('button', { name: 'Fill from photo' }))
+  expect(await screen.findByText(/median.*3 similar sold listings/i)).toBeInTheDocument()
+  expect(screen.getByLabelText('Price')).toHaveValue('12')
+  fireEvent.change(screen.getByLabelText('Price'), { target: { value: '14' } })
+  expect(screen.getByLabelText('Price')).toHaveValue('14')
+})
+
+it('preserves manual fields and reports insufficient sold listings', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(photoDraft)))
+  await start()
+  openPhotoDraft()
+  fireEvent.change(screen.getByLabelText('Description (optional)'), {
+    target: { value: 'I am including a spare bulb.' },
+  })
+  fireEvent.change(screen.getByLabelText('Item title'), { target: { value: 'My lamp' } })
+  fireEvent.change(screen.getByLabelText('Price'), { target: { value: '15' } })
+  fireEvent.change(screen.getByLabelText('Condition'), { target: { value: 'New' } })
+  const dialog = within(screen.getByRole('dialog'))
+  fireEvent.click(dialog.getByRole('button', { name: /Electronics/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Fill from photo' }))
+  expect(await screen.findByText(/not enough similar sold listings/i)).toBeInTheDocument()
+  expect(screen.getByLabelText('Description (optional)')).toHaveValue(
+    'I am including a spare bulb.',
+  )
+  expect(screen.getByLabelText('Item title')).toHaveValue('My lamp')
+  expect(screen.getByLabelText('Price')).toHaveValue('15')
+  expect(screen.getByLabelText('Condition')).toHaveValue('New')
+  expect(dialog.getByRole('button', { name: /Electronics/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+})
+
+it('leaves manual listing available when photo analysis fails', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 502 })))
+  await start()
+  openPhotoDraft()
+  fireEvent.click(screen.getByRole('button', { name: 'Fill from photo' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('You can enter the details manually')
+  expect(screen.getByRole('button', { name: 'Fill from photo' })).toBeEnabled()
+  expect(screen.getByRole('button', { name: 'Post listing' })).toBeEnabled()
+})
+
+it('discards an in-flight suggestion when the seller replaces the photo or closes the form', async () => {
+  let finish: (response: Response) => void = () => undefined
+  const request = vi.fn().mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve
+      }),
+  )
+  vi.stubGlobal('fetch', request)
+  await start()
+  openPhotoDraft()
+  fireEvent.click(screen.getByRole('button', { name: 'Fill from photo' }))
+  expect(screen.getByRole('button', { name: 'Analyzing photo…' })).toBeDisabled()
+  const first = request.mock.calls[0][1].signal as AbortSignal
+  fireEvent.change(screen.getByLabelText('Choose photo'), {
+    target: { files: [new File(['new'], 'chair.jpg', { type: 'image/jpeg' })] },
+  })
+  expect(first.aborted).toBe(true)
+  await act(() => finish(Response.json(photoDraft)))
+  expect(screen.getByLabelText('Item title')).toHaveValue('')
+  expect(screen.getByLabelText('Description (optional)')).toHaveValue('')
+  fireEvent.click(screen.getByRole('button', { name: 'Fill from photo' }))
+  const second = request.mock.calls[1][1].signal as AbortSignal
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(second.aborted).toBe(true)
+})
+
+it('clears previous photo suggestions on replacement and keeps the seller’s edits', async () => {
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(photoDraft))
+    .mockResolvedValueOnce(
+      Response.json({
+        title: 'Blue jacket',
+        category: 'Clothing',
+        condition: null,
+        item_type: 'jacket',
+      }),
+    )
+  vi.stubGlobal('fetch', request)
+  await start()
+  openPhotoDraft()
+  fireEvent.click(screen.getByRole('button', { name: 'Fill from photo' }))
+  await waitFor(() => expect(screen.getByLabelText('Item title')).toHaveValue('Black desk lamp'))
+  fireEvent.change(screen.getByLabelText('Price'), { target: { value: '35' } })
+  fireEvent.change(screen.getByLabelText('Choose photo'), {
+    target: { files: [new File(['new photo'], 'jacket.jpg', { type: 'image/jpeg' })] },
+  })
+  expect(screen.getByLabelText('Item title')).toHaveValue('')
+  expect(screen.getByLabelText('Condition')).toHaveValue('Good condition')
+  expect(screen.getByLabelText('Description (optional)')).toHaveValue('')
+  fireEvent.click(screen.getByRole('button', { name: 'Fill from photo' }))
+  await waitFor(() => expect(screen.getByLabelText('Item title')).toHaveValue('Blue jacket'))
+  expect(screen.getByLabelText('Price')).toHaveValue('35')
+})
+
+it('prepares a large phone photo as a smaller JPEG before analysis or posting', async () => {
+  const bitmap = { width: 4000, height: 3000, close: vi.fn() }
+  const decode = vi.fn().mockResolvedValue(bitmap)
+  vi.stubGlobal('createImageBitmap', decode)
+  const drawImage = vi.fn()
+  const context = vi
+    .spyOn(HTMLCanvasElement.prototype, 'getContext')
+    .mockReturnValue({ drawImage } as unknown as CanvasRenderingContext2D)
+  const encode = vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((callback) => {
+    callback(new Blob(['small jpeg'], { type: 'image/jpeg' }))
+  })
+  const request = vi.fn().mockResolvedValue(Response.json(photoDraft))
+  vi.stubGlobal('fetch', request)
+  try {
+    await start()
+    fireEvent.click(screen.getByRole('button', { name: /Sell an item/ }))
+    const photo = new File([new Uint8Array(6 * 1024 * 1024)], 'phone.png', { type: 'image/png' })
+    fireEvent.change(screen.getByLabelText('Choose photo'), { target: { files: [photo] } })
+    expect(screen.getByRole('button', { name: 'Post listing' })).toBeDisabled()
+    fireEvent.click(await screen.findByRole('button', { name: 'Fill from photo' }))
+    await waitFor(() => expect(screen.getByLabelText('Item title')).toHaveValue('Black desk lamp'))
+    expect(drawImage).toHaveBeenCalledWith(bitmap, 0, 0, 1600, 1200)
+    expect(bitmap.close).toHaveBeenCalled()
+    const prepared = request.mock.calls[0][1].body as File
+    expect(prepared.type).toBe('image/jpeg')
+    expect(prepared.size).toBeLessThan(photo.size)
+    fireEvent.change(screen.getByLabelText('Price'), { target: { value: '12' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Post listing' }))
+    await waitFor(() =>
+      expect(bucket.upload).toHaveBeenCalledWith(
+        expect.stringMatching(/\.jpg$/),
+        prepared,
+        expect.anything(),
+      ),
+    )
+  } finally {
+    context.mockRestore()
+    encode.mockRestore()
+  }
 })

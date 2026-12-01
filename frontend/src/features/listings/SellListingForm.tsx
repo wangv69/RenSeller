@@ -1,17 +1,38 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
+import { useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
-import { listingCategories } from './listing'
+import { listingCategories, type Listing } from './listing'
 import { validateListingFields } from './listingFields'
+import ListingPhoto, { type PhotoDraft } from './ListingPhoto'
+import { comparablePrice } from './comparablePrice'
 import FeedbackNotice from '../../components/FeedbackNotice'
 
 type SellListingFormProps = {
   isOpen: boolean
+  accessToken: string
+  listings: Listing[]
   onClose: () => void
   onCreated: () => void
 }
 
-export default function SellListingForm({ isOpen, onClose, onCreated }: SellListingFormProps) {
+const conditions = ['New', 'Like new', 'Good condition', 'Fair']
+const maxDescriptionLength = 1000
+const unedited = () => ({
+  title: false,
+  description: false,
+  price: false,
+  categories: false,
+  condition: false,
+})
+
+export default function SellListingForm({
+  isOpen,
+  accessToken,
+  listings,
+  onClose,
+  onCreated,
+}: SellListingFormProps) {
   const [newTitle, setNewTitle] = useState('')
+  const [newDescription, setNewDescription] = useState('')
   const [newPrice, setNewPrice] = useState('')
   const [newCategories, setNewCategories] = useState<string[]>(['Textbooks'])
   const [newCondition, setNewCondition] = useState('Good condition')
@@ -20,15 +41,11 @@ export default function SellListingForm({ isOpen, onClose, onCreated }: SellList
   const submitting = useRef(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [newImage, setNewImage] = useState<File | null>(null)
-
-  const imagePreview = useMemo(() => (newImage ? URL.createObjectURL(newImage) : null), [newImage])
-
-  useEffect(() => {
-    if (!imagePreview) return
-    return () => URL.revokeObjectURL(imagePreview)
-  }, [imagePreview])
+  const [preparingPhoto, setPreparingPhoto] = useState(false)
+  const edited = useRef(unedited())
 
   function toggleCategory(category: string) {
+    edited.current.categories = true
     setNewCategories((current) =>
       current.includes(category)
         ? current.filter((value) => value !== category)
@@ -36,22 +53,36 @@ export default function SellListingForm({ isOpen, onClose, onCreated }: SellList
     )
   }
 
-  function handleImageChange(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0] ?? null
-    if (file && !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-      setFormError('Please choose a JPEG, PNG, or WebP image.')
-      return
-    }
-    if (file && file.size > 5 * 1024 * 1024) {
-      setFormError('Image must be under 5 MB.')
-      return
+  function replacePhoto(file: File) {
+    if (newImage) {
+      if (!edited.current.title) setNewTitle('')
+      if (!edited.current.description) setNewDescription('')
+      if (!edited.current.price) setNewPrice('')
+      if (!edited.current.categories) setNewCategories(['Textbooks'])
+      if (!edited.current.condition) setNewCondition('Good condition')
     }
     setFormError(null)
     setNewImage(file)
   }
 
+  function applyDraft(draft: PhotoDraft) {
+    const { title, description, category, condition } = draft
+    if (title) setNewTitle((current) => (current.trim() ? current : title))
+    if (description && !edited.current.description) setNewDescription(description)
+    if (!edited.current.categories && category && listingCategories.includes(category)) {
+      setNewCategories([category])
+    }
+    if (!edited.current.condition && condition && conditions.includes(condition)) {
+      setNewCondition(condition)
+    }
+    const comparable = comparablePrice(listings, draft)
+    if (!comparable) return 'There are not enough similar sold listings to suggest a price.'
+    setNewPrice((current) => (current.trim() ? current : comparable.price))
+    return `Comparable price $${comparable.price}, the median of ${comparable.count} similar sold listings.`
+  }
+
   async function handleCreateListing() {
-    if (submitting.current) return
+    if (submitting.current || preparingPhoto) return
     setFormError(null)
     if (!supabase) {
       setFormError('Supabase is not configured.')
@@ -69,6 +100,12 @@ export default function SellListingForm({ isOpen, onClose, onCreated }: SellList
       return
     }
     const { fields } = checked
+
+    const description = newDescription.trim()
+    if ([...description].length > maxDescriptionLength) {
+      setFormError('Keep the description to 1,000 characters or less.')
+      return
+    }
 
     submitting.current = true
     setSaving(true)
@@ -96,6 +133,7 @@ export default function SellListingForm({ isOpen, onClose, onCreated }: SellList
         .from('listings')
         .insert({
           name: fields.name,
+          description: description || null,
           price: fields.price,
           category: fields.category,
           condition: newCondition,
@@ -119,11 +157,13 @@ export default function SellListingForm({ isOpen, onClose, onCreated }: SellList
 
       onCreated()
       setNewTitle('')
+      setNewDescription('')
       setNewPrice('')
       setNewCategories(['Textbooks'])
       setNewCondition('Good condition')
       setNewCourse('')
       setNewImage(null)
+      edited.current = unedited()
       onClose()
     } catch {
       setFormError('Unable to post listing. Please try again.')
@@ -158,24 +198,37 @@ export default function SellListingForm({ isOpen, onClose, onCreated }: SellList
         <p className="modal-copy">
           Add the basics now. You can fill in more details before posting.
         </p>
-        <label>
-          Photo
-          <input disabled={saving} type="file" accept="image/*" onChange={handleImageChange} />
-        </label>
-        {imagePreview && (
-          <img
-            src={imagePreview}
-            alt="Preview"
-            style={{ width: '100%', maxHeight: 200, objectFit: 'cover', borderRadius: 8 }}
-          />
-        )}
+        <ListingPhoto
+          photo={newImage}
+          disabled={saving}
+          accessToken={accessToken}
+          onPhoto={replacePhoto}
+          onPreparing={setPreparingPhoto}
+          onDraft={applyDraft}
+        />
         <label>
           Item title
           <input
             disabled={saving}
             value={newTitle}
-            onChange={(e) => setNewTitle(e.target.value)}
+            onChange={(e) => {
+              edited.current.title = true
+              setNewTitle(e.target.value)
+            }}
             placeholder="e.g. Mini fridge, desk lamp..."
+          />
+        </label>
+        <label>
+          Description (optional)
+          <textarea
+            disabled={saving}
+            value={newDescription}
+            onChange={(event) => {
+              edited.current.description = true
+              setNewDescription(event.target.value)
+            }}
+            rows={3}
+            placeholder="What’s included or anything buyers should know"
           />
         </label>
         <label>
@@ -183,7 +236,10 @@ export default function SellListingForm({ isOpen, onClose, onCreated }: SellList
           <input
             disabled={saving}
             value={newPrice}
-            onChange={(e) => setNewPrice(e.target.value)}
+            onChange={(e) => {
+              edited.current.price = true
+              setNewPrice(e.target.value)
+            }}
             placeholder="$ 0.00"
             inputMode="decimal"
           />
@@ -224,12 +280,14 @@ export default function SellListingForm({ isOpen, onClose, onCreated }: SellList
           <select
             disabled={saving}
             value={newCondition}
-            onChange={(e) => setNewCondition(e.target.value)}
+            onChange={(e) => {
+              edited.current.condition = true
+              setNewCondition(e.target.value)
+            }}
           >
-            <option>New</option>
-            <option>Like new</option>
-            <option>Good condition</option>
-            <option>Fair</option>
+            {conditions.map((condition) => (
+              <option key={condition}>{condition}</option>
+            ))}
           </select>
         </label>
         {formError && <FeedbackNotice kind="error">{formError}</FeedbackNotice>}
@@ -246,7 +304,7 @@ export default function SellListingForm({ isOpen, onClose, onCreated }: SellList
             className="sell-button"
             type="button"
             onClick={handleCreateListing}
-            disabled={saving}
+            disabled={saving || preparingPhoto}
           >
             {saving ? 'Posting…' : 'Post listing'} <span></span>
           </button>

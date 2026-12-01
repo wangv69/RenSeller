@@ -300,7 +300,8 @@
   border-bottom: 0;
   padding-bottom: 0;
 }
-.saved-listing-row img {
+.saved-listing-row img,
+.saved-listing-row .listing-image-empty {
   background: #f1f1ef;
   flex: 0 0 auto;
   height: 76px;
@@ -457,7 +458,8 @@
     align-items: start;
     flex-wrap: wrap;
   }
-  .saved-listing-row img {
+  .saved-listing-row img,
+  .saved-listing-row .listing-image-empty {
     height: 64px;
     width: 76px;
   }

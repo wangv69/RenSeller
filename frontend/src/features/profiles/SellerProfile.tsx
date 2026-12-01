@@ -1,5 +1,6 @@
 import type { Purchase, SellerProfileProps } from './types'
 import { soldLabel } from './soldLabel'
+import ListingImage from '../listings/ListingImage'
 
 export default function SellerProfile({
   sellerName,
@@ -97,7 +98,7 @@ export default function SellerProfile({
             <div className="saved-listings-grid">
               {soldListings.map((listing) => (
                 <article className="saved-listing-row" key={listing.id}>
-                  <img src={listing.image} alt="" />
+                  <ListingImage src={listing.image} />
                   <div className="saved-listing-details">
                     <h3>{listing.title}</h3>
                     <p>
@@ -124,7 +125,7 @@ export default function SellerProfile({
             <div className="saved-listings-grid">
               {listings.map((listing) => (
                 <article className="saved-listing-row" key={listing.id}>
-                  <img src={listing.image} alt="" />
+                  <ListingImage src={listing.image} />
                   <div className="saved-listing-details">
                     <h3>{listing.title}</h3>
                     <p>

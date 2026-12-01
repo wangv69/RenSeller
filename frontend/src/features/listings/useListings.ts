@@ -45,7 +45,7 @@ export function useListings(userId: string | null = null) {
         const result = await supabase
           .from('listings')
           .select(
-            'id, name, price, category, condition, image_path, seller_id, course_code, status, sold_at, moderation_status',
+            'id, name, description, price, category, condition, image_path, seller_id, course_code, status, sold_at, moderation_status',
           )
           .eq('moderation_status', 'approved')
           .order('id', { ascending: false })
@@ -85,7 +85,7 @@ export function useListings(userId: string | null = null) {
         const result = await supabase
           .from('listings')
           .select(
-            'id, name, price, category, condition, image_path, seller_id, course_code, status, sold_at, moderation_status',
+            'id, name, description, price, category, condition, image_path, seller_id, course_code, status, sold_at, moderation_status',
           )
           .eq('seller_id', userId)
           .order('id', { ascending: false })

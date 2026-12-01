@@ -4,7 +4,7 @@ import os
 from typing import TypeVar
 from urllib.request import Request, urlopen
 
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel
 
 URL = "https://openrouter.ai/api/v1/chat/completions"
 DEFAULT_MODEL = "google/gemini-2.5-flash-lite"
@@ -63,10 +63,15 @@ def parse_reply(body: object, response_model: type[Model]) -> Model | None:
     if not isinstance(choices, list) or len(choices) != 1:
         return None
     choice = choices[0]
-    message = choice.get("message") or {}
-    if choice.get("finish_reason") != "stop" or message.get("refusal") or message.get("tool_calls"):
+    if not isinstance(choice, dict) or choice.get("finish_reason") != "stop":
+        return None
+    message = choice.get("message")
+    if not isinstance(message, dict) or message.get("refusal") or message.get("tool_calls"):
+        return None
+    content = message.get("content")
+    if not isinstance(content, str):
         return None
     try:
-        return response_model.model_validate(json.loads(message.get("content") or ""))
-    except (ValueError, ValidationError):
+        return response_model.model_validate_json(content)
+    except ValueError:
         return None

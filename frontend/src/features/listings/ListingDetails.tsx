@@ -1,4 +1,5 @@
 import type { Listing } from './listing'
+import ListingImage from './ListingImage'
 import DeleteListingButton from './DeleteListingButton'
 import ReportUserButton from '../reports/ReportUserButton'
 import MarketHistory from './MarketHistory'
@@ -69,7 +70,7 @@ export default function ListingDetails({
             ×
           </button>
           <div className="listing-modal-image">
-            <img src={listing.image} alt={listing.title} />
+            <ListingImage src={listing.image} alt={listing.title} />
             <span className="condition-tag">{listing.condition}</span>
           </div>
           <div className="listing-modal-content">
@@ -86,6 +87,7 @@ export default function ListingDetails({
             {listing.courseCode && (
               <p className="listing-modal-meta">Course: {listing.courseCode}</p>
             )}
+            {listing.description && <p className="listing-description">{listing.description}</p>}
             <p className="modal-copy">
               A campus pickup listing in {listing.condition.toLowerCase()}. Message the seller to
               ask a question or arrange a convenient meeting time.
