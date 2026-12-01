@@ -26,7 +26,7 @@ export function useMarketplaceAccount(
 ) {
   const [favorites, setFavorites] = useState<number[]>([])
   const [purchases, setPurchases] = useState<Purchase[]>([])
-  const [walletBalance, setWalletBalance] = useState(0)
+  const [walletBalance, setWalletBalance] = useState<number | null>(null)
   const [paymentSetting, setPaymentSetting] = useState<{
     userId: string
     enabled: boolean | null
@@ -70,7 +70,7 @@ export function useMarketplaceAccount(
         setFavorites([])
         setPurchases([])
         setTransactions([])
-        setWalletBalance(0)
+        setWalletBalance(null)
         setRatings({})
         setNotice('')
         setRatingTransaction(null)
@@ -115,7 +115,8 @@ export function useMarketplaceAccount(
               status: row.status,
             })),
         )
-        setWalletBalance(Number(wallet.data?.balance ?? 0))
+        const balance = wallet.data?.balance
+        setWalletBalance(balance == null ? null : Number(balance))
         setTransactions(
           (pending.data ?? []).map((row) => ({
             id: String(row.id),

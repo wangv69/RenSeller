@@ -61,6 +61,18 @@ it('restores saved items, sorted history, wallet, pending purchases and averaged
   })
 })
 
+it.each([
+  [null, null],
+  [{ balance: 0 }, 0],
+])('does not substitute a wallet balance when the wallet response is %j', async (data, balance) => {
+  client.from.mockImplementation((table: string) =>
+    query({ data: table === 'fake_wallets' ? data : rows[table], error: null }),
+  )
+  const { result } = renderHook(() => useMarketplaceAccount('buyer', [listing], reload))
+  await waitFor(() => expect(result.current.purchases).toHaveLength(2))
+  expect(result.current.walletBalance).toBe(balance)
+})
+
 it('requires a signed-in buyer and refuses owner or unavailable purchases', async () => {
   const { result, rerender } = renderHook(
     ({ id }) => useMarketplaceAccount(id, [listing], reload),

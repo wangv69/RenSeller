@@ -9,7 +9,7 @@ export type Listing = {
   title: string
   price: string
   category: string[]
-  image: string
+  image: string | null
   condition: string
   seller: string
 }
@@ -69,13 +69,11 @@ export type ListingRow = {
   sellerName?: string
 }
 
-const PLACEHOLDER_IMAGE = 'https://placehold.co/900x700?text=No+photo'
-
 export function toListing(row: ListingRow): Listing {
   const imageUrl =
     row.image_path && supabase
       ? supabase.storage.from('listing-images').getPublicUrl(row.image_path).data.publicUrl
-      : PLACEHOLDER_IMAGE
+      : null
   return {
     id: row.id,
     status: row.status ?? 'active',

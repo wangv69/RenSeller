@@ -6,6 +6,7 @@ import type { Purchase, PendingTransaction, SavedListing } from './features/prof
 export type { Purchase, PendingTransaction } from './features/profiles/types'
 export { default as SellerProfile } from './features/profiles/SellerProfile'
 import AccountOverview from './features/profiles/AccountOverview'
+import ListingImage from './features/listings/ListingImage'
 
 type ProfileProps = {
   userId?: string
@@ -59,7 +60,7 @@ export default function Profile({
   onToggleSaved,
   onDeleteListing,
   purchases = [],
-  walletBalance = 500,
+  walletBalance = null,
   marketplaceSettings,
   pendingTransactions = [],
   onConfirmReceived,
@@ -510,7 +511,7 @@ export default function Profile({
                 <div className="saved-listings-grid">
                   {savedListings.map((listing) => (
                     <article className="saved-listing-row" key={listing.id}>
-                      <img src={listing.image} alt="" />
+                      <ListingImage src={listing.image} />
                       <div className="saved-listing-details">
                         <h3>{listing.title}</h3>
                         <p>

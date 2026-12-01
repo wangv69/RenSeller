@@ -457,7 +457,7 @@ const photo = () => new File(['x'], 'lamp.png', { type: 'image/png' })
 function choosePhoto(file = photo()) {
   fireEvent.change(screen.getByLabelText('Choose photo'), { target: { files: [file] } })
 }
-it('shows a listing photo from storage and a placeholder when there is none', async () => {
+it('shows a listing photo from storage and renders a local empty state for missing photos', async () => {
   queries.mockImplementation((table: string) =>
     query({
       data:
@@ -472,10 +472,11 @@ it('shows a listing photo from storage and a placeholder when there is none', as
     'src',
     'https://cdn.test/seller/book.png',
   )
-  expect(screen.getByAltText('Desk lamp')).toHaveAttribute(
-    'src',
-    expect.stringContaining('placehold.co'),
-  )
+  const lamp = screen.getByText('Desk lamp').closest('article')!
+  expect(within(lamp).getByText('No photo')).toBeInTheDocument()
+  expect(within(lamp).queryByRole('img')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByText('Desk lamp'))
+  expect(within(screen.getByRole('dialog')).getByText('No photo')).toBeInTheDocument()
 })
 it('uploads the chosen photo and saves its path with the listing', async () => {
   await sell()

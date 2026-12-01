@@ -1,4 +1,5 @@
 import type { Listing } from './listing'
+import ListingImage from './ListingImage'
 import DeleteListingButton from './DeleteListingButton'
 import ReportUserButton from '../reports/ReportUserButton'
 
@@ -48,7 +49,7 @@ export default function ListingDetails({
           ×
         </button>
         <div className="listing-modal-image">
-          <img src={listing.image} alt={listing.title} />
+          <ListingImage src={listing.image} alt={listing.title} />
           <span className="condition-tag">{listing.condition}</span>
         </div>
         <div className="listing-modal-content">

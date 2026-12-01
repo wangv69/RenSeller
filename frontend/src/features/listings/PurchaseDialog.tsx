@@ -11,7 +11,7 @@ export default function PurchaseDialog({
   onClose,
 }: {
   listing: Listing
-  balance: number
+  balance: number | null
   fakeMoneyEnabled: boolean | null | undefined
   busy: boolean
   error: string | null
@@ -33,7 +33,7 @@ export default function PurchaseDialog({
           <span>
             Price <strong>{listing.price}</strong>
           </span>
-          {fakeMoneyEnabled === true && (
+          {fakeMoneyEnabled === true && balance !== null && (
             <>
               <span>
                 Current balance <strong>${balance.toFixed(2)}</strong>

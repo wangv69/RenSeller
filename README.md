@@ -53,8 +53,8 @@ in separate containers. PostgreSQL is prepared as an optional service for later:
 
 Only the frontend port is published, bound to the local machine. Browser API
 requests should use relative paths such as `fetch('/api/health')`.
-The frontend currently displays sample listings; this setup does not add a
-listing schema or connect those samples to PostgreSQL.
+The frontend reads listings from the configured Supabase project. Starting
+the Docker stack does not create the marketplace schema in Supabase.
 
 - API docs: http://localhost:8080/api/docs
 - API health: http://localhost:8080/api/health
@@ -309,6 +309,8 @@ docker compose --env-file .env.local up --build -d
 Open `http://localhost:8080`. For Vite development, start the API on port 8000
 with `python -m uvicorn app.main:app --app-dir backend --env-file .env.local`, then
 start Vite. Its development proxy forwards `/api/` to FastAPI.
+Set `DEV_API_PROXY_TARGET` in `frontend/.env.local` if FastAPI runs at a
+different address. The default is `http://127.0.0.1:8000`.
 
 #### Put it online
 

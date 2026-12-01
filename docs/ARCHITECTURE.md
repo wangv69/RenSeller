@@ -93,9 +93,9 @@ into static files and served by Nginx. Nginx:
 - Proxies `/api/` requests to the backend container.
 - Exposes `/healthz` for the frontend container health check.
 
-The current marketplace UI keeps sample listings in `App.tsx`. Search,
-category filtering, listing details, and favorites therefore operate on
-client-side sample data. Favorites are not persisted.
+The marketplace loads listings and favorites from Supabase. Search and
+category filtering use the loaded listings, and signed-in users' favorites
+are stored in Supabase.
 
 ### Backend
 

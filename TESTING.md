@@ -411,6 +411,11 @@ missing group-admin toggle, and checkout that stayed on demo terms after
 the payment setting changed. The combined PostgreSQL fixture exercises
 both the payment RPCs and the moderation restriction on reservations.
 
+The merge audit reproduced an external image fallback, a wallet balance
+shown without wallet data, and an ignored development proxy override.
+Regression tests check the local photo empty state, preserve a real zero
+balance, and load the Vite configuration with and without a proxy override.
+
 Before implementation, the photo endpoint tests returned 404, the form had no
 camera or gallery controls for drafting, and a 320 px headless-browser check
 found that the dialog extended beyond the viewport. The replacement and resize

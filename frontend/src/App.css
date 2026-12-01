@@ -371,6 +371,17 @@ h2 {
   transition: transform 0.35s ease;
   width: 100%;
 }
+.listing-image-empty {
+  background: #e1e2e3;
+  color: #454849;
+  display: grid;
+  place-items: center;
+}
+.listing-image-wrap > .listing-image-empty,
+.listing-modal-image > .listing-image-empty {
+  inset: 0;
+  position: absolute;
+}
 .listing-card:hover img {
   transform: scale(1.035);
 }

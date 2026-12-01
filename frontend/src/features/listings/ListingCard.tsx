@@ -1,4 +1,5 @@
 import type { Listing } from './listing'
+import ListingImage from './ListingImage'
 
 type ListingCardProps = {
   listing: Listing
@@ -26,7 +27,7 @@ export default function ListingCard({
       tabIndex={0}
     >
       <div className="listing-image-wrap">
-        <img src={listing.image} alt={listing.title} />
+        <ListingImage src={listing.image} alt={listing.title} />
         <button
           className={saved ? 'favorite-button saved' : 'favorite-button'}
           onClick={(event) => {
