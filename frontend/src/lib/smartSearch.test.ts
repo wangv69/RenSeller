@@ -2,16 +2,27 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { SmartSearchError, interpretSearch } from './smartSearch'
 
 const fetchMock = vi.fn()
-beforeEach(() => { fetchMock.mockReset(); vi.stubGlobal('fetch', fetchMock) })
+beforeEach(() => {
+  fetchMock.mockReset()
+  vi.stubGlobal('fetch', fetchMock)
+})
 afterEach(() => vi.unstubAllGlobals())
 
-const filters = { keywords: 'desk lamp', categories: ['Electronics'], condition: 'Good condition', max_price: 20 }
-const reply = (status: number, body: unknown = {}) => Promise.resolve(new Response(JSON.stringify(body), { status }))
+const filters = {
+  keywords: 'desk lamp',
+  categories: ['Electronics'],
+  condition: 'Good condition',
+  max_price: 20,
+}
+const reply = (status: number, body: unknown = {}) =>
+  Promise.resolve(new Response(JSON.stringify(body), { status }))
 
 it('posts the query with the sign-in token and returns the filters', async () => {
   fetchMock.mockReturnValue(reply(200, filters))
   const signal = new AbortController().signal
-  await expect(interpretSearch('cheap desk lamp under $20', 'token-1', signal)).resolves.toEqual(filters)
+  await expect(interpretSearch('cheap desk lamp under $20', 'token-1', signal)).resolves.toEqual(
+    filters,
+  )
   expect(fetchMock).toHaveBeenCalledWith('/api/search/interpret', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer token-1' },

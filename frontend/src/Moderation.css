@@ -1,0 +1,99 @@
+.moderation-page {
+  max-width: 1040px;
+  padding-block: 32px 64px;
+}
+.moderation-page h1 {
+  font-size: 36px;
+  line-height: 1.1;
+  margin-bottom: 12px;
+}
+.moderation-page > p:not([role]):not(.eyebrow) {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+  max-width: 700px;
+}
+.moderation-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 16px;
+  margin-block: 24px;
+}
+.moderation-toolbar label {
+  display: grid;
+  gap: 8px;
+}
+.moderation-toolbar select {
+  background: white;
+  border: 1px solid #b7b9ba;
+  font: inherit;
+  min-height: 44px;
+  padding: 10px;
+}
+.moderation-toolbar .filter-button {
+  min-height: 44px;
+}
+.moderation-list {
+  display: grid;
+  gap: 20px;
+}
+.moderation-card {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  padding: 24px;
+  background: white;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+}
+.moderation-card img {
+  width: 200px;
+  height: 160px;
+  object-fit: contain;
+}
+.moderation-card p {
+  font-size: 14px;
+  line-height: 1.45;
+  margin-bottom: 8px;
+  overflow-wrap: anywhere;
+}
+.moderation-card h2 {
+  font-size: 22px;
+  margin-bottom: 8px;
+}
+.moderation-card .filter-button {
+  min-height: 44px;
+}
+.moderation-review {
+  margin-top: 24px;
+  padding: 24px;
+  background: white;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+}
+.moderation-review label {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 16px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.moderation-review textarea {
+  background: white;
+  border: 1px solid #b7b9ba;
+  border-radius: 0;
+  color: var(--ink);
+  min-height: 100px;
+  padding: 12px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  width: 100%;
+}
+.moderation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
