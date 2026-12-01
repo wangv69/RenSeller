@@ -86,8 +86,9 @@ After schema/login configuration, start the worker from the repository root:
 docker compose --env-file .env.local --profile moderation up -d --build moderation-worker
 ```
 
-Smart search from main uses its separate `ANTHROPIC_API_KEY`/`ANTHROPIC_MODEL`
-configuration; the OpenRouter reviewer key is not used for that feature. No
+Smart search and schedule upload now share the same `OPENROUTER_API_KEY` and
+choose their model with `OPENROUTER_MODEL` (default `google/gemini-2.5-flash-lite`,
+which must accept images, PDFs and structured output). No
 server key belongs in frontend environment variables. The worker has not been
 started against the hosted database during this integration.
 

@@ -16,14 +16,24 @@ export default function SchedulePanel({ accessToken }: Props) {
   return (
     <section className="schedule-panel page-width" aria-label="Schedule upload">
       <p className="eyebrow">Textbooks for your classes</p>
-      <button className="text-button" type="button" aria-expanded={open} onClick={() => setOpen((current) => !current)}>
+      <button
+        className="text-button"
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((current) => !current)}
+      >
         {open ? 'Hide schedule upload' : 'Upload your schedule'}
       </button>
       {open && <ScheduleUpload accessToken={accessToken} onConfirm={confirm} />}
       {courses && !open && (
         <div role="status">
-          <span>Your courses this visit: {courses.map((course) => course.code).join(', ')}. They're not saved yet.</span>
-          <button className="text-button" type="button" onClick={() => setOpen(true)}>Upload again</button>
+          <span>
+            Your courses this visit: {courses.map((course) => course.code).join(', ')}. They're not
+            saved yet.
+          </span>
+          <button className="text-button" type="button" onClick={() => setOpen(true)}>
+            Upload again
+          </button>
         </div>
       )}
     </section>

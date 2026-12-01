@@ -31,8 +31,15 @@ export default function Moderation({ onModerated }: ModerationProps) {
   const [saving, setSaving] = useState(false)
   const [notice, setNotice] = useState('')
   const mutation = useRef<AbortController | null>(null)
+  const reviewPanel = useRef<HTMLElement | null>(null)
 
   useEffect(() => () => mutation.current?.abort(), [])
+  // Bring the review panel into view and focus it when a listing is picked.
+  useEffect(() => {
+    if (!selected) return
+    reviewPanel.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+    reviewPanel.current?.focus({ preventScroll: true })
+  }, [selected])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -156,62 +163,13 @@ export default function Moderation({ onModerated }: ModerationProps) {
           {error}
         </FeedbackNotice>
       )}
-      {loading ? (
-        <FeedbackNotice kind="info">Loading listings...</FeedbackNotice>
-      ) : listings.length === 0 ? (
-        !error && <FeedbackNotice kind="info">No listings in this queue.</FeedbackNotice>
-      ) : (
-        <div className="moderation-list">
-          {listings.map((listing) => (
-            <article className="moderation-card" key={listing.id}>
-              {listing.image_path && (
-                <img
-                  src={
-                    supabase!.storage.from('listing-images').getPublicUrl(listing.image_path).data
-                      .publicUrl
-                  }
-                  alt={listing.name}
-                />
-              )}
-              <div>
-                <h2>{listing.name}</h2>
-                {listing.description && (
-                  <p className="listing-description">{listing.description}</p>
-                )}
-                <p>
-                  ${Number(listing.price).toFixed(2)} ·{' '}
-                  {normalizeCategories(listing.category).join(', ')} ·{' '}
-                  {listing.condition || 'Condition not provided'}
-                </p>
-                <p>Seller ID: {listing.seller_id}</p>
-                <p>Status: {listing.moderation_status}</p>
-                {listing.agent_review_reason && (
-                  <p>Automatic review: {listing.agent_review_reason}</p>
-                )}
-                {listing.moderation_status !== 'removed' && (
-                  <button
-                    className="filter-button"
-                    type="button"
-                    disabled={saving}
-                    onClick={() => {
-                      setSelected(listing)
-                      setReason('')
-                      setDecision(null)
-                      setError(null)
-                      setNotice('')
-                    }}
-                    aria-label={`Review ${listing.name}`}
-                  >
-                    Review listing
-                  </button>
-                )}
-              </div>
-            </article>
-          ))}
-        </div>
-      )}
       {selected && (
-        <section className="moderation-review" aria-label={`Reviewing ${selected.name}`}>
+        <section
+          className="moderation-review"
+          aria-label={`Reviewing ${selected.name}`}
+          ref={reviewPanel}
+          tabIndex={-1}
+        >
           <h2>Review: {selected.name}</h2>
           <label>
             Moderation reason
@@ -276,6 +234,60 @@ export default function Moderation({ onModerated }: ModerationProps) {
             </div>
           )}
         </section>
+      )}
+      {loading ? (
+        <FeedbackNotice kind="info">Loading listings...</FeedbackNotice>
+      ) : listings.length === 0 ? (
+        !error && <FeedbackNotice kind="info">No listings in this queue.</FeedbackNotice>
+      ) : (
+        <div className="moderation-list">
+          {listings.map((listing) => (
+            <article className="moderation-card" key={listing.id}>
+              {listing.image_path && (
+                <img
+                  src={
+                    supabase!.storage.from('listing-images').getPublicUrl(listing.image_path).data
+                      .publicUrl
+                  }
+                  alt={listing.name}
+                />
+              )}
+              <div>
+                <h2>{listing.name}</h2>
+                {listing.description && (
+                  <p className="listing-description">{listing.description}</p>
+                )}
+                <p>
+                  ${Number(listing.price).toFixed(2)} ·{' '}
+                  {normalizeCategories(listing.category).join(', ')} ·{' '}
+                  {listing.condition || 'Condition not provided'}
+                </p>
+                <p>Seller ID: {listing.seller_id}</p>
+                <p>Status: {listing.moderation_status}</p>
+                {listing.agent_review_reason && (
+                  <p>Automatic review: {listing.agent_review_reason}</p>
+                )}
+                {listing.moderation_status !== 'removed' && (
+                  <button
+                    className="filter-button"
+                    type="button"
+                    disabled={saving}
+                    onClick={() => {
+                      setSelected(listing)
+                      setReason('')
+                      setDecision(null)
+                      setError(null)
+                      setNotice('')
+                    }}
+                    aria-label={`Review ${listing.name}`}
+                  >
+                    Review listing
+                  </button>
+                )}
+              </div>
+            </article>
+          ))}
+        </div>
       )}
     </section>
   )

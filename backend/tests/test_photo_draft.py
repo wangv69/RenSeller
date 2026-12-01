@@ -1,7 +1,7 @@
 import base64
 import json
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import MagicMock, Mock
 
 import anthropic
 import httpx
@@ -9,7 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import main
-from app.api import auth, search
+from app.api import auth, photo_draft
 
 URL = '/listings/photo-draft'
 PNG = b'\x89PNG\r\n\x1a\n' + b'synthetic test bytes'
@@ -137,21 +137,28 @@ def test_without_provider_key_manual_listing_is_available(client, monkeypatch):
     provider.assert_not_called()
 
 
-@pytest.mark.parametrize('failure', [None, 'refusal', 'network'])
-def test_anthropic_supports_photo_drafts_when_openrouter_is_unset(client, monkeypatch, failure):
+@pytest.mark.parametrize(('failure', 'model'), [(None, None), (None, 'claude-test-vision'), ('refusal', None), ('network', None)])
+def test_anthropic_supports_photo_drafts_when_openrouter_is_unset(client, monkeypatch, failure, model):
     monkeypatch.delenv('OPENROUTER_API_KEY')
     monkeypatch.setenv('ANTHROPIC_API_KEY', 'test-claude-key')
+    if model:
+        monkeypatch.setenv('ANTHROPIC_MODEL', model)
+    else:
+        monkeypatch.delenv('ANTHROPIC_MODEL', raising=False)
     parse = Mock(return_value=SimpleNamespace(parsed_output=None))
     if failure == 'network':
         parse.side_effect = anthropic.APIConnectionError(request=httpx.Request('POST', 'https://api.anthropic.com'))
     elif failure is None:
         parse.side_effect = lambda **kwargs: SimpleNamespace(parsed_output=kwargs['output_format'](**SUGGESTION))
-    claude = Mock()
-    claude.with_options.return_value.messages.parse = parse
-    monkeypatch.setattr(search, 'get_client', lambda: claude)
+    claude = MagicMock()
+    claude.__enter__.return_value.messages.parse = parse
+    factory = Mock(return_value=claude)
+    monkeypatch.setattr(photo_draft.anthropic, 'Anthropic', factory)
     response = post(client)
+    factory.assert_called_once_with(timeout=25, max_retries=0)
     if failure:
         assert response.status_code == 502
     else:
         assert response.json() == SUGGESTION
+        assert parse.call_args.kwargs['model'] == (model or 'claude-opus-5-5')
         assert parse.call_args.kwargs['messages'][0]['content'][0]['source']['media_type'] == 'image/png'

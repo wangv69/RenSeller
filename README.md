@@ -304,8 +304,12 @@ Copy `.env.example` to `.env.local` at the repository root. Set `SUPABASE_URL` a
 key in `frontend/.env.local` as described above. Keep the AI key in the backend
 environment. `OPENROUTER_VISION_MODEL` defaults to
 `google/gemini-3-flash-preview`. Any replacement must support image inputs and
-structured outputs. If OpenRouter is unset, photo drafts use
-`ANTHROPIC_API_KEY` and `ANTHROPIC_MODEL` when configured.
+structured outputs. Smart Search and schedule extraction share
+`OPENROUTER_MODEL`, which defaults to `google/gemini-2.5-flash-lite` and must
+support image and PDF inputs for schedules. Automatic review uses the same
+default through the worker's separate `MODERATION_MODEL` setting. If the
+OpenRouter key is unset, photo drafts can use `ANTHROPIC_API_KEY` and
+`ANTHROPIC_MODEL` (default `claude-opus-5-5`).
 
 ```sh
 docker compose --env-file .env.local up --build -d

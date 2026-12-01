@@ -874,11 +874,9 @@ it('does not match a textbook for a different course', async () => {
 })
 
 it('offers the schedule upload on the home page and reads a schedule with the signed-in token', async () => {
-  const fetchMock = vi.fn().mockResolvedValue(
-    new Response(JSON.stringify({ courses: [{ code: 'MATH-1010', title: 'Calculus I' }] }), {
-      status: 200,
-    }),
-  )
+  const schedule = { courses: [{ code: 'MATH-1010', title: 'Calculus I' }] }
+  const response = new Response(JSON.stringify(schedule), { status: 200 })
+  const fetchMock = vi.fn().mockResolvedValue(response)
   vi.stubGlobal('fetch', fetchMock)
   await start()
   fireEvent.click(screen.getByRole('button', { name: 'Upload your schedule' }))

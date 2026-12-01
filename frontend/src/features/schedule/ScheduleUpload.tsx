@@ -1,7 +1,14 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
-import { MAX_SCHEDULE_BYTES, SCHEDULE_FILE_TYPES, ScheduleUploadError, extractSchedule, normalizeCourseCode, type ScheduleCourse } from '../../lib/scheduleUpload'
+import {
+  MAX_SCHEDULE_BYTES,
+  SCHEDULE_FILE_TYPES,
+  ScheduleUploadError,
+  extractSchedule,
+  normalizeCourseCode,
+  type ScheduleCourse,
+} from '../../lib/scheduleUpload'
 
-type Props = { accessToken: string | null, onConfirm: (courses: ScheduleCourse[]) => void }
+type Props = { accessToken: string | null; onConfirm: (courses: ScheduleCourse[]) => void }
 
 export default function ScheduleUpload({ accessToken, onConfirm }: Props) {
   const [file, setFile] = useState<File | null>(null)
@@ -45,7 +52,11 @@ export default function ScheduleUpload({ accessToken, onConfirm }: Props) {
       setFoundNone(found.length === 0)
     } catch (failure) {
       if (!(failure instanceof DOMException && failure.name === 'AbortError')) {
-        setError(failure instanceof ScheduleUploadError ? failure.message : 'Reading your schedule is unavailable right now. You can add your courses by hand.')
+        setError(
+          failure instanceof ScheduleUploadError
+            ? failure.message
+            : 'Reading your schedule is unavailable right now. You can add your courses by hand.',
+        )
       }
     } finally {
       if (!request.signal.aborted) setLoading(false)
@@ -60,15 +71,22 @@ export default function ScheduleUpload({ accessToken, onConfirm }: Props) {
     }
     setError(null)
     setDraft('')
-    setCourses((current) => current.some((course) => course.code === code) ? current : [...current, { code, title: null }])
+    setCourses((current) =>
+      current.some((course) => course.code === code)
+        ? current
+        : [...current, { code, title: null }],
+    )
   }
 
   return (
     <div className="schedule-upload">
-      <label>Schedule file
+      <label>
+        Schedule file
         <input type="file" accept={SCHEDULE_FILE_TYPES.join(',')} onChange={chooseFile} />
       </label>
-      <p className="modal-copy">We read your schedule to find course codes and don't keep the file.</p>
+      <p className="modal-copy">
+        We read your schedule to find course codes and don't keep the file.
+      </p>
       <button className="sell-button" type="button" onClick={read} disabled={!file || loading}>
         {loading ? 'Reading…' : 'Read my schedule'}
       </button>
@@ -79,15 +97,36 @@ export default function ScheduleUpload({ accessToken, onConfirm }: Props) {
           {courses.map((course) => (
             <li key={course.code}>
               <strong>{course.code}</strong> {course.title && <span>{course.title}</span>}
-              <button className="text-button" type="button" aria-label={`Remove ${course.code}`} onClick={() => setCourses(courses.filter((item) => item.code !== course.code))}>Remove</button>
+              <button
+                className="text-button"
+                type="button"
+                aria-label={`Remove ${course.code}`}
+                onClick={() => setCourses(courses.filter((item) => item.code !== course.code))}
+              >
+                Remove
+              </button>
             </li>
           ))}
         </ul>
-        <label>Add a course
-          <input value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="e.g. MATH-1010" />
+        <label>
+          Add a course
+          <input
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            placeholder="e.g. MATH-1010"
+          />
         </label>
-        <button className="cancel-button" type="button" onClick={addCourse}>Add course</button>
-        <button className="sell-button" type="button" onClick={() => onConfirm(courses)} disabled={courses.length === 0}>Save courses</button>
+        <button className="cancel-button" type="button" onClick={addCourse}>
+          Add course
+        </button>
+        <button
+          className="sell-button"
+          type="button"
+          onClick={() => onConfirm(courses)}
+          disabled={courses.length === 0}
+        >
+          Save courses
+        </button>
       </div>
     </div>
   )

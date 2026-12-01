@@ -1,14 +1,12 @@
 import base64
-import os
 import re
 from datetime import date
 
-import anthropic
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, status
 from pydantic import BaseModel
 
+from app.api import openrouter
 from app.api.auth import get_current_user
-from app.api.search import DEFAULT_MODEL, get_client
 
 router = APIRouter(tags=["Schedule"])
 
@@ -23,7 +21,7 @@ SYSTEM_PROMPT = (
 )
 COURSE_CODE = re.compile(r"([A-Za-z]{3,4})[\s_-]*(\d{4})")
 
-# Requests that reached Claude today, per student. Memory only, so a restart resets it.
+# Requests that reached the AI model today, per student. Memory only, so a restart resets it.
 usage: dict[tuple[str, date], int] = {}
 
 
@@ -34,6 +32,24 @@ class Course(BaseModel):
 
 class ScheduleCourses(BaseModel):
     courses: list[Course]
+
+
+COURSES_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "courses": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {"code": {"type": "string"}, "title": {"type": ["string", "null"]}},
+                "required": ["code", "title"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    "required": ["courses"],
+    "additionalProperties": False,
+}
 
 
 def today() -> date:
@@ -90,28 +106,26 @@ def extract_schedule(file: UploadFile, user: dict = Depends(get_current_user)) -
             status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
             detail="Upload a PDF, PNG, JPEG, or WebP file.",
         )
-    if not os.environ.get("ANTHROPIC_API_KEY"):
+    if not openrouter.configured():
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Schedule reading is not configured")
 
     use_daily_quota(user["sub"])
-    block_type = "document" if media_type == "application/pdf" else "image"
+    uri = f"data:{media_type};base64,{base64.b64encode(data).decode()}"
+    file_part = (
+        {"type": "file", "file": {"filename": "schedule.pdf", "file_data": uri}}
+        if media_type == "application/pdf"
+        else {"type": "image_url", "image_url": {"url": uri}}
+    )
     try:
-        response = get_client().messages.parse(
-            model=os.environ.get("ANTHROPIC_MODEL", DEFAULT_MODEL),
-            max_tokens=2048,
+        parsed = openrouter.complete(
             system=SYSTEM_PROMPT,
-            messages=[{
-                "role": "user",
-                "content": [
-                    {"type": block_type, "source": {"type": "base64", "media_type": media_type, "data": base64.b64encode(data).decode()}},
-                    {"type": "text", "text": "List the courses on this schedule."},
-                ],
-            }],
-            output_format=ScheduleCourses,
-            output_config={"effort": "low"},
+            content=[file_part, {"type": "text", "text": "List the courses on this schedule."}],
+            schema_name="schedule_courses",
+            schema=COURSES_SCHEMA,
+            response_model=ScheduleCourses,
+            max_tokens=2048,
         )
-    except anthropic.APIError as error:
+    except openrouter.OpenRouterError as error:
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Schedule reading is unavailable") from error
 
-    parsed = response.parsed_output
     return ScheduleCourses(courses=clean_courses(parsed.courses) if parsed else [])

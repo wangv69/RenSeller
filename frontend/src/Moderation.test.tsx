@@ -51,6 +51,36 @@ it('shows the seller description in the review queue', async () => {
   expect(listings.select).toHaveBeenCalledWith(expect.stringContaining('description'))
 })
 
+it('moves focus to the review panel so it is in view after pressing Review listing', async () => {
+  render(<Moderation onModerated={vi.fn()} />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Review Review this book' }))
+  expect(screen.getByRole('region', { name: 'Reviewing Review this book' })).toHaveFocus()
+})
+
+it('places the review panel above the queue and scrolls to it smoothly', async () => {
+  const scrollIntoView = vi.fn()
+  const previousScrollIntoView = Object.getOwnPropertyDescriptor(
+    Element.prototype,
+    'scrollIntoView',
+  )
+  Element.prototype.scrollIntoView = scrollIntoView
+  try {
+    render(<Moderation onModerated={vi.fn()} />)
+    const button = await screen.findByRole('button', { name: 'Review Review this book' })
+    fireEvent.click(button)
+    const panel = screen.getByRole('region', { name: 'Reviewing Review this book' })
+    expect(panel.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' })
+    expect(scrollIntoView.mock.contexts.at(-1)).toBe(panel)
+  } finally {
+    if (previousScrollIntoView) {
+      Object.defineProperty(Element.prototype, 'scrollIntoView', previousScrollIntoView)
+    } else {
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+    }
+  }
+})
+
 it('shows why automatic review needs an administrator', async () => {
   client.from.mockReturnValue(
     query({

@@ -423,6 +423,13 @@ and missing description text in the moderation request and queue.
 The single-photo regression first found two file inputs in the sell form.
 It now checks that the picker feeds the preview, AI request, and listing upload.
 
+The AI merge checks first reproduced a missing seller description in the
+review queue, a photo fallback calling a removed Smart Search helper, and
+errors on malformed OpenRouter replies. The merged checks cover review panel
+focus and placement, seller descriptions, and provider fallback with default
+and overridden models. Compose configuration was inspected using
+`.env.example`. AI provider calls in tests are mocked.
+
 Before implementation, the photo endpoint tests returned 404, the form had no
 camera or gallery controls for drafting, and a 320 px headless-browser check
 found that the dialog extended beyond the viewport. The replacement and resize

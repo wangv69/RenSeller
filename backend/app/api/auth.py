@@ -32,7 +32,7 @@ def get_current_user(
         claims = jwt.decode(
             credentials.credentials,
             signing_key.key,
-            algorithms=["RS256"],
+            algorithms=["RS256", "ES256"],
             audience="authenticated",
             issuer=f"{supabase_url.rstrip('/')}/auth/v1",
         )
