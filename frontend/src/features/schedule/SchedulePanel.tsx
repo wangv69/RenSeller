@@ -2,9 +2,12 @@ import { useState } from 'react'
 import ScheduleUpload from './ScheduleUpload'
 import type { ScheduleCourse } from '../../lib/scheduleUpload'
 
-type Props = { accessToken: string | null }
+type Props = {
+  accessToken: string | null
+  onViewItems?: (courseCodes: string[]) => void
+}
 
-export default function SchedulePanel({ accessToken }: Props) {
+export default function SchedulePanel({ accessToken, onViewItems }: Props) {
   const [open, setOpen] = useState(false)
   const [courses, setCourses] = useState<ScheduleCourse[] | null>(null)
 
@@ -31,6 +34,15 @@ export default function SchedulePanel({ accessToken }: Props) {
             Your courses this visit: {courses.map((course) => course.code).join(', ')}. They're not
             saved yet.
           </span>
+          {onViewItems && (
+            <button
+              className="text-button"
+              type="button"
+              onClick={() => onViewItems(courses.map((course) => course.code))}
+            >
+              View items for your classes
+            </button>
+          )}
           <button className="text-button" type="button" onClick={() => setOpen(true)}>
             Upload again
           </button>

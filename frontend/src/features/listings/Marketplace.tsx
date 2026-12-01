@@ -1,5 +1,5 @@
 import FeedbackNotice from '../../components/FeedbackNotice'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { categories, type Listing } from './listing'
 import ListingCard from './ListingCard'
@@ -7,6 +7,7 @@ import SmartSearchButton from './SmartSearchButton'
 import type { SmartFilters } from '../../lib/smartSearch'
 import { normalizeCourseCode } from '../../lib/courseCode'
 import SchedulePanel from '../schedule/SchedulePanel'
+import { courseFor } from './courseMatch'
 import './Marketplace.css'
 
 type MarketplaceProps = {
@@ -42,6 +43,8 @@ export default function Marketplace({
   const [showFilters, setShowFilters] = useState(false)
   const [condition, setCondition] = useState('All conditions')
   const [maxPrice, setMaxPrice] = useState<number | null>(null)
+  const [classCourses, setClassCourses] = useState<string[] | null>(null)
+  const listingsSection = useRef<HTMLElement | null>(null)
   function applySmartFilters(filters: SmartFilters) {
     onSearchChange(filters.keywords)
     setActiveCategories(filters.categories)
@@ -49,6 +52,11 @@ export default function Marketplace({
     setMaxPrice(filters.max_price)
   }
   const [sort, setSort] = useState('newest')
+
+  function viewItemsForClasses(courseCodes: string[]) {
+    setClassCourses(courseCodes)
+    listingsSection.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+  }
 
   function toggleCategory(category: string) {
     if (category === 'All listings') {
@@ -62,6 +70,9 @@ export default function Marketplace({
     )
   }
 
+  const classMatches = classCourses
+    ? new Map(listings.map((item) => [item.id, courseFor(item, classCourses, listings)]))
+    : null
   const visibleListings = listings
     .filter((listing) => {
       const matchesCategory =
@@ -75,6 +86,7 @@ export default function Marketplace({
         (searchedCourse !== null && listing.courseCode === searchedCourse)
       return (
         (!listing.status || listing.status === 'active') &&
+        (classMatches === null || classMatches.get(listing.id)) &&
         (!listing.moderationStatus || listing.moderationStatus === 'approved') &&
         (maxPrice === null || Number(listing.price.slice(1)) <= maxPrice) &&
         matchesCategory &&
@@ -122,7 +134,7 @@ export default function Marketplace({
         </div>
       </section>
 
-      <SchedulePanel accessToken={accessToken ?? null} />
+      <SchedulePanel accessToken={accessToken ?? null} onViewItems={viewItemsForClasses} />
 
       <section className="category-section page-width" aria-label="Browse campus categories">
         <div className="section-heading">
@@ -139,6 +151,7 @@ export default function Marketplace({
               setCondition('All conditions')
               setSort('newest')
               setMaxPrice(null)
+              setClassCourses(null)
             }}
           >
             View all listings <span></span>
@@ -165,7 +178,11 @@ export default function Marketplace({
         </div>
       </section>
 
-      <section className="listings-section page-width" aria-labelledby="listings-title">
+      <section
+        className="listings-section page-width"
+        aria-labelledby="listings-title"
+        ref={listingsSection}
+      >
         <div className="listing-heading">
           <div>
             <h2 id="listings-title">Freshly listed</h2>
@@ -182,18 +199,32 @@ export default function Marketplace({
           </button>
         </div>
 
-        {maxPrice !== null && (
+        {(maxPrice !== null || classCourses !== null) && (
           <div className="active-listing-filters" aria-label="Active listing filters">
-            <span className="active-filter-chip">
-              Under ${maxPrice}
-              <button
-                type="button"
-                aria-label="Clear price limit"
-                onClick={() => setMaxPrice(null)}
-              >
-                &times;
-              </button>
-            </span>
+            {maxPrice !== null && (
+              <span className="active-filter-chip">
+                Under ${maxPrice}
+                <button
+                  type="button"
+                  aria-label="Clear price limit"
+                  onClick={() => setMaxPrice(null)}
+                >
+                  &times;
+                </button>
+              </span>
+            )}
+            {classCourses !== null && (
+              <span className="active-filter-chip">
+                Items for your classes: {classCourses.join(', ')}
+                <button
+                  type="button"
+                  aria-label="Clear class filter"
+                  onClick={() => setClassCourses(null)}
+                >
+                  &times;
+                </button>
+              </span>
+            )}
           </div>
         )}
         {showFilters && (
@@ -232,6 +263,11 @@ export default function Marketplace({
               <ListingCard
                 key={listing.id}
                 listing={listing}
+                possibleCourse={
+                  classMatches?.get(listing.id)?.inferred
+                    ? classMatches.get(listing.id)?.code
+                    : undefined
+                }
                 onOpenSeller={onOpenSeller}
                 saved={favorites.includes(listing.id)}
                 onOpen={onOpenListing}

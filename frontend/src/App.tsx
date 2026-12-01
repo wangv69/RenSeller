@@ -132,6 +132,12 @@ function App() {
     setListingNotice(notice)
   }
 
+  function handleListingEdited(notice: string) {
+    reload()
+    setSelectedListing(null)
+    setListingNotice(notice)
+  }
+
   function messageSeller(sellerId: string) {
     if (!session) return
     setSelectedListing(null)
@@ -352,11 +358,15 @@ function App() {
       {selectedListing && !purchaseListing && (
         <ListingDetails
           listing={selectedListing}
+          key={selectedListing.id}
+          listings={listings}
+          onOpenListing={setSelectedListing}
           saved={favorites.includes(selectedListing.id)}
           onBuy={setPurchaseListing}
           canMessage={!!session}
           currentUserId={session?.user.id ?? null}
           onDeleted={handleListingDeleted}
+          onEdited={handleListingEdited}
           onClose={closeListingDetails}
           onToggleFavorite={toggleFavorite}
           onMessage={messageSeller}

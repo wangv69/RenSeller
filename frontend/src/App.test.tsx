@@ -191,6 +191,42 @@ it('keeps known seller names when another legacy listing has no seller', async (
   expect(screen.getByText('Listed by RPI student')).toBeInTheDocument()
 })
 
+it('lets the seller edit their listing, then reloads the marketplace and says so', async () => {
+  queries.mockImplementation((table: string) =>
+    query({
+      data: table === 'messaging_members' ? members : [{ ...rows[0], seller_id: 'self' }, rows[1]],
+      error: null,
+    }),
+  )
+  client.rpc.mockResolvedValue({ data: 'approved', error: null })
+  await start()
+  const loadsBefore = queries.mock.calls.filter(([table]) => table === 'listings').length
+  fireEvent.click(screen.getByText('Calculus book'))
+  fireEvent.click(screen.getByRole('button', { name: 'Edit listing' }))
+  fireEvent.change(screen.getByLabelText('Price'), { target: { value: '$7' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+  expect(await screen.findByRole('status')).toHaveTextContent('Listing updated.')
+  expect(client.rpc).toHaveBeenCalledWith(
+    'edit_listing',
+    expect.objectContaining({ p_listing_id: 1, p_price: 7 }),
+  )
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  await waitFor(() =>
+    expect(queries.mock.calls.filter(([table]) => table === 'listings').length).toBeGreaterThan(
+      loadsBefore,
+    ),
+  )
+})
+
+it('does not offer Edit on someone else’s listing', async () => {
+  queries.mockImplementation((table: string) =>
+    query({ data: table === 'messaging_members' ? members : rows, error: null }),
+  )
+  await start()
+  fireEvent.click(screen.getByText('Calculus book'))
+  expect(screen.queryByRole('button', { name: 'Edit listing' })).not.toBeInTheDocument()
+})
+
 it('removes a deleted owner listing from the marketplace and saved listings', async () => {
   queries.mockImplementation((table: string) =>
     query({

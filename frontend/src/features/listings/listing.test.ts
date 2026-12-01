@@ -37,3 +37,12 @@ it.each([
   })
   expect(mapped.category).toEqual(expected)
 })
+
+it('keeps the sale time of a sold listing', () => {
+  const base = { id: 1, name: 'Book', price: 5, condition: 'New', image_path: null, seller_id: 'a' }
+  expect(
+    toListing({ ...base, category: 'Textbooks', status: 'sold', sold_at: '2026-11-28T12:00:00Z' })
+      .soldAt,
+  ).toBe('2026-11-28T12:00:00Z')
+  expect(toListing({ ...base, category: 'Textbooks' }).soldAt).toBeNull()
+})
