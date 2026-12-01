@@ -4,7 +4,7 @@ import ListingDetails from './ListingDetails'
 import { query } from '../../test/client'
 
 const { client } = vi.hoisted(() => ({
-  client: { from: vi.fn(), storage: { from: vi.fn() } },
+  client: { from: vi.fn(), rpc: vi.fn(), storage: { from: vi.fn() } },
 }))
 vi.mock('../../lib/supabase', () => ({ supabase: client }))
 
@@ -104,6 +104,62 @@ it('says there are no similar items when no other listings are provided', () => 
   expect(screen.getByRole('region', { name: 'Market for similar items' })).toHaveTextContent(
     'No similar items yet',
   )
+})
+
+function editable(overrides = {}, currentUserId: string | null = 'owner') {
+  const onEdited = vi.fn()
+  render(
+    <ListingDetails
+      listing={{ ...listing, status: 'active', ...overrides }}
+      saved={false}
+      canMessage
+      currentUserId={currentUserId}
+      onDeleted={onDeleted}
+      onEdited={onEdited}
+      onClose={vi.fn()}
+      onToggleFavorite={vi.fn()}
+      onMessage={vi.fn()}
+    />,
+  )
+  return onEdited
+}
+
+it('lets the seller edit an active listing', () => {
+  editable()
+  fireEvent.click(screen.getByRole('button', { name: 'Edit listing' }))
+  expect(screen.getByRole('dialog', { name: 'Edit your listing' })).toBeInTheDocument()
+})
+
+it.each([
+  ['someone else is signed in', {}, 'stranger'],
+  ['nobody is signed in', {}, null],
+  ['the listing is reserved', { status: 'reserved' as const }, 'owner'],
+  ['the listing is sold', { status: 'sold' as const }, 'owner'],
+])('does not offer editing when %s', (_name, overrides, user) => {
+  editable(overrides, user)
+  expect(screen.queryByRole('button', { name: 'Edit listing' })).not.toBeInTheDocument()
+})
+
+it.each([
+  ['approved', 'Listing updated.'],
+  [
+    'pending',
+    'Listing updated. It changed what reviewers check, so it will be reviewed again before it shows publicly.',
+  ],
+])('reports a %s edit to the page', async (status, notice) => {
+  client.rpc.mockResolvedValue({ data: status, error: null })
+  const onEdited = editable()
+  fireEvent.click(screen.getByRole('button', { name: 'Edit listing' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+  await waitFor(() => expect(onEdited).toHaveBeenCalledWith(notice))
+})
+
+it('returns to the listing when the edit is cancelled', () => {
+  editable()
+  fireEvent.click(screen.getByRole('button', { name: 'Edit listing' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(screen.queryByRole('dialog', { name: 'Edit your listing' })).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Edit listing' })).toBeInTheDocument()
 })
 
 function confirm() {
