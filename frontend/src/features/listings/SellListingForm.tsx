@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { supabase } from '../../lib/supabase'
 import { listingCategories } from './listing'
+import { validateListingFields } from './listingFields'
 import FeedbackNotice from '../../components/FeedbackNotice'
-import { normalizeCourseCode } from '../../lib/courseCode'
 
 type SellListingFormProps = {
   isOpen: boolean
@@ -58,34 +58,17 @@ export default function SellListingForm({ isOpen, onClose, onCreated }: SellList
       return
     }
 
-    const price = Number(newPrice.replace('$', ''))
-    if (
-      !newTitle.trim() ||
-      !newPrice.replace('$', '').trim() ||
-      !Number.isFinite(price) ||
-      price < 0
-    ) {
-      setFormError('Enter a title and a valid price.')
+    const checked = validateListingFields({
+      title: newTitle,
+      price: newPrice,
+      categories: newCategories,
+      course: newCourse,
+    })
+    if ('error' in checked) {
+      setFormError(checked.error)
       return
     }
-
-    const chosenCategories = listingCategories.filter((category) =>
-      newCategories.includes(category),
-    )
-    if (!chosenCategories.length) {
-      setFormError('Choose at least one category.')
-      return
-    }
-
-    // A course only applies to textbooks; store it in one shape so searches can match it.
-    let courseCode: string | null = null
-    if (chosenCategories.includes('Textbooks') && newCourse.trim()) {
-      courseCode = normalizeCourseCode(newCourse)
-      if (!courseCode) {
-        setFormError('Enter a course code like MATH-1010, or leave it blank.')
-        return
-      }
-    }
+    const { fields } = checked
 
     submitting.current = true
     setSaving(true)
@@ -112,13 +95,13 @@ export default function SellListingForm({ isOpen, onClose, onCreated }: SellList
       const { error } = await supabase
         .from('listings')
         .insert({
-          name: newTitle.trim(),
-          price,
-          category: chosenCategories,
+          name: fields.name,
+          price: fields.price,
+          category: fields.category,
           condition: newCondition,
           seller_id: userData.user.id,
           image_path: imagePath,
-          course_code: courseCode,
+          course_code: fields.courseCode,
         })
         .select('id, name, price, category, condition, image_path, course_code, seller_id')
         .single()
