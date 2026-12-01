@@ -15,7 +15,14 @@ type SellListingFormProps = {
 }
 
 const conditions = ['New', 'Like new', 'Good condition', 'Fair']
-const unedited = () => ({ title: false, price: false, categories: false, condition: false })
+const maxDescriptionLength = 1000
+const unedited = () => ({
+  title: false,
+  description: false,
+  price: false,
+  categories: false,
+  condition: false,
+})
 
 export default function SellListingForm({
   isOpen,
@@ -25,6 +32,7 @@ export default function SellListingForm({
   onCreated,
 }: SellListingFormProps) {
   const [newTitle, setNewTitle] = useState('')
+  const [newDescription, setNewDescription] = useState('')
   const [newPrice, setNewPrice] = useState('')
   const [newCategories, setNewCategories] = useState<string[]>(['Textbooks'])
   const [newCondition, setNewCondition] = useState('Good condition')
@@ -48,6 +56,7 @@ export default function SellListingForm({
   function replacePhoto(file: File) {
     if (newImage) {
       if (!edited.current.title) setNewTitle('')
+      if (!edited.current.description) setNewDescription('')
       if (!edited.current.price) setNewPrice('')
       if (!edited.current.categories) setNewCategories(['Textbooks'])
       if (!edited.current.condition) setNewCondition('Good condition')
@@ -57,8 +66,9 @@ export default function SellListingForm({
   }
 
   function applyDraft(draft: PhotoDraft) {
-    const { title, category, condition } = draft
+    const { title, description, category, condition } = draft
     if (title) setNewTitle((current) => (current.trim() ? current : title))
+    if (description && !edited.current.description) setNewDescription(description)
     if (!edited.current.categories && category && listingCategories.includes(category)) {
       setNewCategories([category])
     }
@@ -98,6 +108,12 @@ export default function SellListingForm({
       return
     }
 
+    const description = newDescription.trim()
+    if ([...description].length > maxDescriptionLength) {
+      setFormError('Keep the description to 1,000 characters or less.')
+      return
+    }
+
     // A course only applies to textbooks; store it in one shape so searches can match it.
     let courseCode: string | null = null
     if (chosenCategories.includes('Textbooks') && newCourse.trim()) {
@@ -134,6 +150,7 @@ export default function SellListingForm({
         .from('listings')
         .insert({
           name: newTitle.trim(),
+          description: description || null,
           price,
           category: chosenCategories,
           condition: newCondition,
@@ -157,6 +174,7 @@ export default function SellListingForm({
 
       onCreated()
       setNewTitle('')
+      setNewDescription('')
       setNewPrice('')
       setNewCategories(['Textbooks'])
       setNewCondition('Good condition')
@@ -215,6 +233,19 @@ export default function SellListingForm({
               setNewTitle(e.target.value)
             }}
             placeholder="e.g. Mini fridge, desk lamp..."
+          />
+        </label>
+        <label>
+          Description (optional)
+          <textarea
+            disabled={saving}
+            value={newDescription}
+            onChange={(event) => {
+              edited.current.description = true
+              setNewDescription(event.target.value)
+            }}
+            rows={3}
+            placeholder="What’s included or anything buyers should know"
           />
         </label>
         <label>

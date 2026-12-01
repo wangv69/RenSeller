@@ -7,6 +7,7 @@ export type Listing = {
   sellerId: string | null
   courseCode?: string | null
   title: string
+  description?: string | null
   price: string
   category: string[]
   image: string | null
@@ -58,6 +59,7 @@ export type ListingRow = {
   id: number
   seller_id: string | null
   name: string
+  description?: string | null
   price: number
   category: string[] | string | null
   condition: string | null
@@ -81,6 +83,7 @@ export function toListing(row: ListingRow): Listing {
     sellerId: row.seller_id ?? null,
     courseCode: row.course_code ?? null,
     title: row.name,
+    description: row.description ?? null,
     price: `$${Number(row.price).toFixed(2).replace(/\.00$/, '')}`,
     category: normalizeCategories(row.category),
     condition: row.condition ?? 'Good condition',

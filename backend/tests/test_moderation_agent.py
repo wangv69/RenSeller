@@ -37,10 +37,12 @@ def verdict(**changes):
 def test_reviews_text_without_sending_identity(configured, monkeypatch):
     request = MagicMock(return_value=response(provider_result(verdict())))
     monkeypatch.setattr(agent, 'urlopen', request)
-    assert agent.review_listing(LISTING) == verdict()
+    description = 'Includes a matching workbook.'
+    assert agent.review_listing({**LISTING, 'description': description}) == verdict()
     payload = json.loads(request.call_args.args[0].data)
     assert 'private-id' not in json.dumps(payload)
     assert 'Calculus book' in json.dumps(payload)
+    assert json.loads(payload['messages'][1]['content'][0]['text'])['description'] == description
     assert request.call_args.kwargs['timeout'] == 20
 
 

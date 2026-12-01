@@ -280,11 +280,16 @@ mode they started with.
 
 ### Draft a listing from a photo
 
-Sign in and open **Sell an item**. Choose a photo or use **Take photo** on a
-phone, then select **Fill from photo**. The AI suggests a title, category and
-visible condition where it has enough information. You can edit all fields
-before posting. Larger supported photos are resized in the browser. If your
+Sign in and open **Sell an item**. Select **Choose photo** to open your device’s
+image picker. The selected photo is used for the preview, AI suggestions, and
+listing. Select **Fill from photo** for suggestions based on visible details.
+You can edit all fields before posting. Larger supported photos are resized in the browser. If your
 browser cannot open a HEIC photo, export it as JPEG and try again.
+
+Descriptions are optional and can be up to 1,000 characters. Apply
+`supabase/migrations/202611300002_listing_description.sql` before deploying the
+updated app. If you use the moderation worker, deploy its update before the
+frontend so it reviews descriptions as soon as sellers can enter them.
 
 The price suggestion uses the median listed price of at least two visible
 RenSeller listings marked sold that match the item type and category. It uses

@@ -8,6 +8,7 @@ type ListingStatus = 'pending' | 'approved' | 'rejected' | 'removed'
 type ReviewListing = {
   id: number
   name: string
+  description?: string | null
   price: number
   category: ListingRow['category']
   condition: string | null
@@ -44,7 +45,7 @@ export default function Moderation({ onModerated }: ModerationProps) {
         const result = await supabase
           .from('listings')
           .select(
-            'id, name, price, category, condition, seller_id, image_path, moderation_status, agent_review_reason',
+            'id, name, description, price, category, condition, seller_id, image_path, moderation_status, agent_review_reason',
           )
           .eq('moderation_status', status)
           .order('id', { ascending: false })
@@ -174,6 +175,9 @@ export default function Moderation({ onModerated }: ModerationProps) {
               )}
               <div>
                 <h2>{listing.name}</h2>
+                {listing.description && (
+                  <p className="listing-description">{listing.description}</p>
+                )}
                 <p>
                   ${Number(listing.price).toFixed(2)} ·{' '}
                   {normalizeCategories(listing.category).join(', ')} ·{' '}

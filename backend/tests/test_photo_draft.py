@@ -1,4 +1,5 @@
 import base64
+import json
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -17,6 +18,7 @@ WEBP = b'RIFF\x0c\0\0\0WEBPsynthetic'
 MAX_SIZE = 5 * 1024 * 1024
 SUGGESTION = {
     'title': 'Black desk lamp',
+    'description': 'Black desk lamp with an adjustable arm.',
     'category': 'Furniture',
     'condition': None,
     'item_type': 'desk lamp',
@@ -57,7 +59,6 @@ def test_photo_draft_requires_authentication():
 
 @pytest.mark.parametrize(('photo', 'media_type'), [(PNG, 'image/png'), (JPEG, 'image/jpeg'), (WEBP, 'image/webp')])
 def test_openrouter_receives_photo_and_returns_structured_draft(client, monkeypatch, photo, media_type):
-    import json
     provider = openrouter(monkeypatch, json.dumps(SUGGESTION))
     response = post(client, photo, media_type)
     assert response.status_code == 200
@@ -75,9 +76,18 @@ def test_openrouter_receives_photo_and_returns_structured_draft(client, monkeypa
 
 def test_custom_openrouter_model_and_uncertain_photo(client, monkeypatch):
     monkeypatch.setenv('OPENROUTER_VISION_MODEL', 'test/vision')
-    provider = openrouter(monkeypatch, '{"title":null,"category":null,"condition":null,"item_type":null}')
+    provider = openrouter(monkeypatch, json.dumps(dict.fromkeys(SUGGESTION)))
     assert post(client).json() == dict.fromkeys(SUGGESTION)
     assert provider.call_args.kwargs['json']['model'] == 'test/vision'
+
+
+@pytest.mark.parametrize(('description', 'status'), [('x' * 1000, 200), ('x' * 1001, 502)])
+def test_photo_description_length_boundary(client, monkeypatch, description, status):
+    openrouter(monkeypatch, json.dumps({**SUGGESTION, 'description': description}))
+    response = post(client)
+    assert response.status_code == status
+    if status == 200:
+        assert response.json()['description'] == description
 
 
 @pytest.mark.parametrize(('photo', 'media_type', 'status'), [
@@ -102,7 +112,6 @@ def test_chunked_upload_size_limit(client, monkeypatch):
 
 
 def test_photo_size_boundary(client, monkeypatch):
-    import json
     openrouter(monkeypatch, json.dumps(SUGGESTION))
     assert post(client, PNG.ljust(MAX_SIZE, b'x')).status_code == 200
 

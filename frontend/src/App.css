@@ -595,7 +595,8 @@ h3 {
   margin-top: 16px;
   text-transform: uppercase;
 }
-.sell-modal input {
+.sell-modal input,
+.sell-modal textarea {
   font-size: 14px;
   min-height: 44px;
   text-transform: none;
@@ -606,6 +607,16 @@ h3 {
   margin-top: 7px;
   padding: 12px;
   width: 100%;
+}
+.sell-modal textarea {
+  font: inherit;
+  font-size: 16px;
+  resize: vertical;
+  text-transform: none;
+}
+.listing-description {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 .sell-modal select {
   font-size: 14px;
@@ -856,61 +867,22 @@ h3 {
 
 .schedule-panel {
   padding-top: 48px;
+}
 
-  .listing-photo {
-    border: 0;
-    margin: 0;
-    min-inline-size: 0;
-    padding: 0;
-  }
-  .listing-photo legend {
-    font-weight: 700;
-    margin-bottom: 8px;
-  }
-  .listing-photo-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  .sell-modal .photo-file-button {
-    align-items: center;
-    border: 1px solid #b7b9ba;
-    cursor: pointer;
-    display: flex;
-    flex: 1 1 100px;
-    justify-content: center;
-    margin: 0;
-    min-height: 44px;
-    padding: 8px;
-    position: relative;
-    text-align: center;
-  }
-  .photo-file-button:focus-within {
-    outline: 2px solid currentColor;
-    outline-offset: 2px;
-  }
-  .sell-modal .photo-file-button input {
-    cursor: pointer;
-    height: 100%;
-    inset: 0;
-    margin: 0;
-    opacity: 0;
-    padding: 0;
-    position: absolute;
-  }
-  .listing-photo-preview {
-    display: block;
-    margin-top: 12px;
-    max-height: 180px;
-    object-fit: contain;
-    width: 100%;
-  }
-  .listing-photo-ai {
-    margin-top: 12px;
-  }
-  .listing-photo p {
-    font-size: 14px;
-    line-height: 1.45;
-    margin: 8px 0 0;
-  }
+.listing-photo-preview {
+  display: block;
+  margin-top: 12px;
+  max-height: 180px;
+  object-fit: contain;
+  width: 100%;
+}
+
+.listing-photo-ai {
+  margin-top: 12px;
+}
+
+.listing-photo p {
+  font-size: 14px;
+  line-height: 1.45;
+  margin: 8px 0 0;
 }

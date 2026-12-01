@@ -436,6 +436,7 @@ it('submits a listing for approval without publishing it immediately', async () 
   expect(screen.queryByText('New book')).not.toBeInTheDocument()
   expect(insert.insert).toHaveBeenCalledWith({
     name: 'New book',
+    description: null,
     price: 15,
     category: ['Textbooks'],
     condition: 'Good condition',
@@ -748,6 +749,41 @@ async function sellWithInsert() {
   return { chain: insert }
 }
 
+it.each([
+  ['  Includes the power cable.  ', 'Includes the power cable.'],
+  ['  ', null],
+  ['x'.repeat(1000), 'x'.repeat(1000)],
+])('stores the optional description as %j', async (typed, saved) => {
+  const { chain } = await sellWithInsert()
+  fireEvent.change(screen.getByLabelText('Description (optional)'), { target: { value: typed } })
+  fireEvent.click(screen.getByRole('button', { name: 'Post listing' }))
+  await waitFor(() =>
+    expect(chain.insert).toHaveBeenCalledWith(expect.objectContaining({ description: saved })),
+  )
+})
+
+it('rejects descriptions longer than 1,000 characters before posting', async () => {
+  const { chain } = await sellWithInsert()
+  fireEvent.change(screen.getByLabelText('Description (optional)'), {
+    target: { value: 'x'.repeat(1001) },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Post listing' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('1,000 characters')
+  expect(chain.insert).not.toHaveBeenCalled()
+})
+
+it('reads and displays the saved description as plain text in listing details', async () => {
+  const description = '<b>Includes the power cable.</b>'
+  const listings = query({ data: [{ ...rows[0], description }, rows[1]], error: null })
+  queries.mockImplementation((table: string) =>
+    table === 'listings' ? listings : query({ data: members, error: null }),
+  )
+  await start()
+  expect(listings.select).toHaveBeenCalledWith(expect.stringContaining('description'))
+  fireEvent.click(screen.getByText('Calculus book'))
+  expect(within(screen.getByRole('dialog')).getByText(description)).toBeInTheDocument()
+})
+
 it('offers an optional course field only while Textbooks is selected', async () => {
   await sell()
   const dialog = within(screen.getByRole('dialog'))
@@ -910,23 +946,26 @@ function openPhotoDraft() {
 
 const photoDraft = {
   title: 'Black desk lamp',
+  description: 'Black desk lamp with an adjustable arm.',
   category: 'Furniture',
   condition: 'Fair',
   item_type: 'desk lamp',
 }
 
-it('uses the same photo for camera capture, preview, and authenticated draft suggestions', async () => {
+it('uses one photo picker for preview, authenticated suggestions, and posting', async () => {
   const request = vi.fn().mockResolvedValue(Response.json(photoDraft))
   vi.stubGlobal('fetch', request)
   await start()
   fireEvent.click(screen.getByRole('button', { name: /Sell an item/ }))
-  const camera = screen.getByLabelText('Take photo')
-  expect(camera).toHaveAttribute('capture', 'environment')
+  const dialog = screen.getByRole('dialog')
+  const picker = within(dialog).getByLabelText('Choose photo')
+  expect(Array.from(dialog.querySelectorAll('input[type="file"]'))).toEqual([picker])
   const photo = new File(['phone photo'], 'lamp.jpg', { type: 'image/jpeg' })
-  fireEvent.change(camera, { target: { files: [photo] } })
+  fireEvent.change(picker, { target: { files: [photo] } })
   expect(screen.getByAltText('Listing photo preview')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Fill from photo' }))
   await waitFor(() => expect(screen.getByLabelText('Item title')).toHaveValue('Black desk lamp'))
+  expect(screen.getByLabelText('Description (optional)')).toHaveValue(photoDraft.description)
   expect(
     within(screen.getByRole('dialog')).getByRole('button', { name: /Furniture/ }),
   ).toHaveAttribute('aria-pressed', 'true')
@@ -940,6 +979,15 @@ it('uses the same photo for camera capture, preview, and authenticated draft sug
     }),
   )
   expect(bucket.upload).not.toHaveBeenCalled()
+  fireEvent.change(screen.getByLabelText('Price'), { target: { value: '12' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Post listing' }))
+  await waitFor(() =>
+    expect(bucket.upload).toHaveBeenCalledWith(
+      expect.stringMatching(/\.jpg$/),
+      photo,
+      expect.objectContaining({ contentType: 'image/jpeg' }),
+    ),
+  )
 })
 
 it('uses the median price of similar sold listings and keeps the price editable', async () => {
@@ -989,6 +1037,9 @@ it('preserves manual fields and reports insufficient sold listings', async () =>
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(photoDraft)))
   await start()
   openPhotoDraft()
+  fireEvent.change(screen.getByLabelText('Description (optional)'), {
+    target: { value: 'I am including a spare bulb.' },
+  })
   fireEvent.change(screen.getByLabelText('Item title'), { target: { value: 'My lamp' } })
   fireEvent.change(screen.getByLabelText('Price'), { target: { value: '15' } })
   fireEvent.change(screen.getByLabelText('Condition'), { target: { value: 'New' } })
@@ -996,6 +1047,9 @@ it('preserves manual fields and reports insufficient sold listings', async () =>
   fireEvent.click(dialog.getByRole('button', { name: /Electronics/ }))
   fireEvent.click(screen.getByRole('button', { name: 'Fill from photo' }))
   expect(await screen.findByText(/not enough similar sold listings/i)).toBeInTheDocument()
+  expect(screen.getByLabelText('Description (optional)')).toHaveValue(
+    'I am including a spare bulb.',
+  )
   expect(screen.getByLabelText('Item title')).toHaveValue('My lamp')
   expect(screen.getByLabelText('Price')).toHaveValue('15')
   expect(screen.getByLabelText('Condition')).toHaveValue('New')
@@ -1035,6 +1089,7 @@ it('discards an in-flight suggestion when the seller replaces the photo or close
   expect(first.aborted).toBe(true)
   await act(() => finish(Response.json(photoDraft)))
   expect(screen.getByLabelText('Item title')).toHaveValue('')
+  expect(screen.getByLabelText('Description (optional)')).toHaveValue('')
   fireEvent.click(screen.getByRole('button', { name: 'Fill from photo' }))
   const second = request.mock.calls[1][1].signal as AbortSignal
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
@@ -1064,6 +1119,7 @@ it('clears previous photo suggestions on replacement and keeps the seller’s ed
   })
   expect(screen.getByLabelText('Item title')).toHaveValue('')
   expect(screen.getByLabelText('Condition')).toHaveValue('Good condition')
+  expect(screen.getByLabelText('Description (optional)')).toHaveValue('')
   fireEvent.click(screen.getByRole('button', { name: 'Fill from photo' }))
   await waitFor(() => expect(screen.getByLabelText('Item title')).toHaveValue('Blue jacket'))
   expect(screen.getByLabelText('Price')).toHaveValue('35')
@@ -1086,7 +1142,7 @@ it('prepares a large phone photo as a smaller JPEG before analysis or posting', 
     await start()
     fireEvent.click(screen.getByRole('button', { name: /Sell an item/ }))
     const photo = new File([new Uint8Array(6 * 1024 * 1024)], 'phone.png', { type: 'image/png' })
-    fireEvent.change(screen.getByLabelText('Take photo'), { target: { files: [photo] } })
+    fireEvent.change(screen.getByLabelText('Choose photo'), { target: { files: [photo] } })
     expect(screen.getByRole('button', { name: 'Post listing' })).toBeDisabled()
     fireEvent.click(await screen.findByRole('button', { name: 'Fill from photo' }))
     await waitFor(() => expect(screen.getByLabelText('Item title')).toHaveValue('Black desk lamp'))

@@ -88,7 +88,7 @@ def review_listing(listing):
     if not key or not 1 <= len(model) <= 200:
         return needs_review()
     try:
-        fields = {field: listing.get(field) for field in ('name', 'price', 'category', 'condition')}
+        fields = {field: listing.get(field) for field in ('name', 'price', 'category', 'condition', 'description')}
         content = [{'type': 'text', 'text': json.dumps(fields)}]
         if listing.get('image_path'):
             content.append(image_input(listing['image_path']))

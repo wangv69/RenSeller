@@ -64,6 +64,7 @@ export default function ListingDetails({
             RPI campus <span>·</span> Listed by {listing.seller}
           </p>
           {listing.courseCode && <p className="listing-modal-meta">Course: {listing.courseCode}</p>}
+          {listing.description && <p className="listing-description">{listing.description}</p>}
           <p className="modal-copy">
             A campus pickup listing in {listing.condition.toLowerCase()}. Message the seller to ask
             a question or arrange a convenient meeting time.

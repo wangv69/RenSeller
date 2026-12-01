@@ -42,6 +42,15 @@ it('shows all categories when reviewing a multi-category listing', async () => {
   expect(screen.getByRole('heading', { name: 'Review this book', level: 2 })).toBeInTheDocument()
 })
 
+it('shows the seller description in the review queue', async () => {
+  const description = 'Includes a matching workbook.'
+  const listings = query({ data: [{ ...row, description }], error: null })
+  client.from.mockReturnValue(listings)
+  render(<Moderation onModerated={vi.fn()} />)
+  expect(await screen.findByText(description)).toBeInTheDocument()
+  expect(listings.select).toHaveBeenCalledWith(expect.stringContaining('description'))
+})
+
 it('shows why automatic review needs an administrator', async () => {
   client.from.mockReturnValue(
     query({

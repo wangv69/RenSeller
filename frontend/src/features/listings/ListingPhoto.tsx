@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 
 export type PhotoDraft = {
   title: string | null
+  description?: string | null
   category: string | null
   condition: string | null
   item_type: string | null
@@ -59,6 +60,8 @@ async function resizePhoto(file: File) {
 
 function isPhotoDraft(value: unknown): value is PhotoDraft {
   if (!value || typeof value !== 'object') return false
+  const { description } = value as Partial<PhotoDraft>
+  if (description != null && typeof description !== 'string') return false
   return (['title', 'category', 'condition', 'item_type'] as const).every((key) => {
     const field = (value as Partial<PhotoDraft>)[key]
     return field === null || typeof field === 'string'
@@ -163,22 +166,11 @@ export default function ListingPhoto({
   }
 
   return (
-    <fieldset className="listing-photo" disabled={disabled}>
-      <legend>Listing photo</legend>
-      <div className="listing-photo-actions">
-        <label className="photo-file-button">
-          Take photo
-          <input type="file" accept="image/*" capture="environment" onChange={selectPhoto} />
-        </label>
-        <label className="photo-file-button">
-          Choose photo
-          <input
-            type="file"
-            accept={[...PHOTO_TYPES, ...PHONE_TYPES, '.heic', '.heif'].join(',')}
-            onChange={selectPhoto}
-          />
-        </label>
-      </div>
+    <div className="listing-photo">
+      <label>
+        Choose photo
+        <input type="file" accept="image/*" disabled={disabled} onChange={selectPhoto} />
+      </label>
       {photo && <img ref={preview} className="listing-photo-preview" alt="Listing photo preview" />}
       {photo && (
         <div className="listing-photo-ai">
@@ -186,7 +178,7 @@ export default function ListingPhoto({
             className="sell-button"
             type="button"
             onClick={draftFromPhoto}
-            disabled={loading || preparing}
+            disabled={disabled || loading || preparing}
           >
             {loading ? 'Analyzing photo…' : 'Fill from photo'}
           </button>
@@ -198,6 +190,6 @@ export default function ListingPhoto({
       {preparing && <p role="status">Preparing photo…</p>}
       {error && <p role="alert">{error}</p>}
       {status && <p role="status">{status}</p>}
-    </fieldset>
+    </div>
   )
 }
