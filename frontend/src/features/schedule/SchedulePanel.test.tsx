@@ -61,3 +61,16 @@ it('shows the confirmed courses, says they are not saved yet, and allows uploadi
   fireEvent.click(screen.getByRole('button', { name: 'Upload again' }))
   expect(screen.getByLabelText('Schedule file')).toBeInTheDocument()
 })
+it('offers to view items for the saved courses only after they are saved', async () => {
+  const onViewItems = vi.fn()
+  render(<SchedulePanel accessToken="t" onViewItems={onViewItems} />)
+  expect(screen.queryByRole('button', { name: 'View items for your classes' })).toBeNull()
+  await saveCourses()
+  fireEvent.click(screen.getByRole('button', { name: 'View items for your classes' }))
+  expect(onViewItems).toHaveBeenCalledExactlyOnceWith(['MATH-1010', 'CSCI-1100'])
+})
+it('does not offer to view items when nothing can show them', async () => {
+  render(<SchedulePanel accessToken="t" />)
+  await saveCourses()
+  expect(screen.queryByRole('button', { name: 'View items for your classes' })).toBeNull()
+})

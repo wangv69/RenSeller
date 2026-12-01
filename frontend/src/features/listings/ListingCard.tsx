@@ -2,6 +2,7 @@ import type { Listing } from './listing'
 
 type ListingCardProps = {
   listing: Listing
+  possibleCourse?: string
   saved: boolean
   onOpenSeller?: (id: string) => void
   onOpen: (listing: Listing) => void
@@ -10,6 +11,7 @@ type ListingCardProps = {
 
 export default function ListingCard({
   listing,
+  possibleCourse,
   saved,
   onOpen,
   onOpenSeller,
@@ -47,10 +49,15 @@ export default function ListingCard({
         </div>
         <p className="listing-meta">
           RPI campus <span>·</span> {listing.category.join(', ')}
-          {listing.courseCode && (
+          {(listing.courseCode || possibleCourse) && (
             <>
               {' '}
-              <span>·</span> <span className="course-tag">For {listing.courseCode}</span>
+              <span>·</span>{' '}
+              <span className="course-tag">
+                {listing.courseCode
+                  ? `For ${listing.courseCode}`
+                  : `Possibly for ${possibleCourse}`}
+              </span>
             </>
           )}
         </p>

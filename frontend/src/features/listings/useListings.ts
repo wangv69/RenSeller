@@ -2,6 +2,29 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { toListing, type Listing, type ListingRow } from './listing'
 
+// Seller names are optional; directory access must not hide public listings.
+async function loadSellerNames(rows: ListingRow[]): Promise<Map<string, string>> {
+  const sellerIds = [
+    ...new Set(rows.map((row) => row.seller_id).filter((id): id is string => !!id)),
+  ]
+  if (!supabase || sellerIds.length === 0) return new Map()
+  try {
+    const members = await supabase
+      .from('messaging_members')
+      .select('id, full_name')
+      .in('id', sellerIds)
+    if (!members.error)
+      return new Map((members.data ?? []).map((member) => [member.id, member.full_name]))
+  } catch {
+    // toListing supplies the public fallback when the directory is unavailable.
+  }
+  return new Map()
+}
+
+function withSellerName(row: ListingRow, names: Map<string, string>): Listing {
+  return toListing({ ...row, sellerName: row.seller_id ? names.get(row.seller_id) : undefined })
+}
+
 export function useListings(userId: string | null = null) {
   const [listings, setListings] = useState<Listing[]>([])
   const [loading, setLoading] = useState(true)
@@ -33,30 +56,9 @@ export function useListings(userId: string | null = null) {
         }
 
         const rows = (result.data ?? []) as ListingRow[]
-        const sellerIds = [
-          ...new Set(rows.map((row) => row.seller_id).filter((id): id is string => !!id)),
-        ]
-        // Seller names are optional; directory access must not hide public listings.
-        let names = new Map<string, string>()
-        try {
-          const members = await supabase
-            .from('messaging_members')
-            .select('id, full_name')
-            .in('id', sellerIds)
-          if (!members.error)
-            names = new Map((members.data ?? []).map((member) => [member.id, member.full_name]))
-        } catch {
-          // toListing supplies the public fallback when the directory is unavailable.
-        }
+        const names = await loadSellerNames(rows)
         if (cancelled) return
-        setListings(
-          rows.map((row) =>
-            toListing({
-              ...row,
-              sellerName: row.seller_id ? names.get(row.seller_id) : undefined,
-            }),
-          ),
-        )
+        setListings(rows.map((row) => withSellerName(row, names)))
       } catch {
         if (!cancelled) setError('Unable to load listings. Please try again.')
       } finally {
@@ -92,12 +94,12 @@ export function useListings(userId: string | null = null) {
           setError(result.error.message)
           return
         }
-        setOwned({
-          userId,
-          listings: ((result.data ?? []) as ListingRow[])
-            .filter((row) => row.seller_id === userId)
-            .map(toListing),
-        })
+        const ownRows = ((result.data ?? []) as ListingRow[]).filter(
+          (row) => row.seller_id === userId,
+        )
+        const names = await loadSellerNames(ownRows)
+        if (cancelled) return
+        setOwned({ userId, listings: ownRows.map((row) => withSellerName(row, names)) })
       } catch {
         if (!cancelled) setError('Unable to load your listings. Please try again.')
       }
